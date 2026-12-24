@@ -1,9 +1,8 @@
-﻿using System;
+﻿using LivingCompanions.Core;
+using System;
 using System.Collections.Generic;
 using System.IO;
-using BepInEx;
 using UnityEngine;
-using LivingCompanions.Core;
 
 namespace LivingCompanions.CastleLife
 {
@@ -20,7 +19,7 @@ namespace LivingCompanions.CastleLife
         private float _holdDuration = 2.2f;
         private float _fadeOutDuration = 0.45f;
 
-        private static readonly Dictionary<string, List<string>> _prefixFilesCache = 
+        private static readonly Dictionary<string, List<string>> _prefixFilesCache =
             new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
         public static void PlayRandomPoseByPrefix(Companion comp, string prefix, float holdDuration = 1.0f, float fadeIn = 0.35f, float fadeOut = 0.45f)
@@ -30,7 +29,7 @@ namespace LivingCompanions.CastleLife
             if (!_prefixFilesCache.TryGetValue(prefix, out var matchingNames))
             {
                 matchingNames = new List<string>();
-                string posesFolder = Path.Combine(Paths.PluginPath, "CompanionSomatic", "poses");
+                string posesFolder = Path.Combine(LivingCompanionsPlugin.ModDirectory, "poses");
                 if (Directory.Exists(posesFolder))
                 {
                     string[] allFiles = Directory.GetFiles(posesFolder);
@@ -84,7 +83,7 @@ namespace LivingCompanions.CastleLife
             if (_poseCache.TryGetValue(cleanName, out var cached))
                 return cached;
 
-            string posesFolder = Path.Combine(Paths.PluginPath, "CompanionSomatic", "poses");
+            string posesFolder = Path.Combine(LivingCompanionsPlugin.ModDirectory, "poses");
             string[] candidates =
             {
                 Path.Combine(posesFolder, cleanName + ".bytes"),
@@ -189,7 +188,6 @@ namespace LivingCompanions.CastleLife
                 return;
             }
 
-            // Плавный вход (0 -> 1), удержание (1) и плавный выход (1 -> 0)
             float weight = 1f;
             if (_timer < _fadeInDuration)
             {

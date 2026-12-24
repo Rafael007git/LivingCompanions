@@ -269,10 +269,6 @@ namespace LivingCompanions.CastleLife
                 return false;
 
             float bodyRadius = 0.22f;
-            if (path == null || path.corners == null || path.corners.Length < 2)
-                return false;
-
-            float bodyRadius = 0.22f;
             Vector3 bottomOffset = Vector3.up * 0.48f;
             Vector3 topOffset = Vector3.up * 1.55f;
 
@@ -332,8 +328,8 @@ namespace LivingCompanions.CastleLife
                 {
                     bool hasValidPoses = (f.poses != null && f.poses.items.Count > 0) || FurnitureAnimAPI.HasCustomAnimations(f);
                     if (!hasValidPoses) continue;
-                    if (item.GetComponent<Bed>() != null) continue;
-                    if (item.GetComponent<Building>() != null) continue;
+                    if (item.GetComponent<Mirror>() != null) continue;
+                    if (item.GetComponent<LingerieShop>() != null) continue;
 
                     NavMeshPath path = new NavMeshPath();
                     if (NavMesh.SamplePosition(item.position, out NavMeshHit hit, 2.2f, NavMesh.AllAreas) &&

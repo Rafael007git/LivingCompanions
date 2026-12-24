@@ -2,7 +2,7 @@
 using UnityStandardAssets.Cameras;
 using UnityStandardAssets.Utility;
 
-namespace LivingCompanions.CastleLife
+namespace LivingCompanions.Interactions
 {
     public static class CarriedFurnitureState
     {

@@ -6,7 +6,7 @@ using Newtonsoft.Json;
 using UnityEngine;
 using LivingCompanions.Core;
 
-namespace LivingCompanions.CastleLife
+namespace LivingCompanions.Interactions
 {
     [Serializable]
     public class BoneTransformData
@@ -53,7 +53,7 @@ namespace LivingCompanions.CastleLife
             "rThumb1", "rThumb2", "rThumb3", "rIndex1", "rIndex2", "rIndex3", "rMid1", "rMid2", "rMid3", "rRing1", "rRing2", "rRing3", "rPinky1", "rPinky2", "rPinky3"
         };
 
-        public static string PosesFolder => Path.Combine(Paths.PluginPath, "CompanionRoleplay", "Poses");
+        public static string PosesFolder => Path.Combine(LivingCompanionsPlugin.ModDirectory, "poses");
 
         public static void EnsureFolder()
         {

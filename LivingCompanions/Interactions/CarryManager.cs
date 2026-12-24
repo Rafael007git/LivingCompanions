@@ -2,8 +2,10 @@
 using UnityEngine;
 using UnityEngine.AI;
 using LivingCompanions.Core;
+using LivingCompanions.Somatic.Emotions;
+using LivingCompanions.CastleLife;
 
-namespace LivingCompanions.CastleLife
+namespace LivingCompanions.Interactions
 {
     [DefaultExecutionOrder(20000)]
     public class CarryManager : MonoBehaviour
@@ -21,6 +23,7 @@ namespace LivingCompanions.CastleLife
         private Companion _nativeCompanionScript;
         private readonly List<Collider> _disabledColliders = new List<Collider>();
         private readonly List<Behaviour> _disabledAiScripts = new List<Behaviour>();
+        private bool _wasWanderTrackerEnabled;
 
         private struct SavedRigidbodyState
         {
@@ -46,6 +49,33 @@ namespace LivingCompanions.CastleLife
             {
                 _carriedCompanion.transform.position = _attachAnchor.TransformPoint(ModConfig.CarryLocalPosOffset.Value);
                 _carriedCompanion.transform.rotation = _attachAnchor.rotation * Quaternion.Euler(ModConfig.CarryLocalRotOffset.Value);
+            }
+        }
+
+        private void ToggleCompanionEmotionsScripts(CharacterCustomization companion, bool state)
+        {
+            if (companion == null) return;
+
+            // 1. ИИ блуждания в замке ставим на паузу на время переноски
+            var wanderTracker = companion.GetComponent<CastleWanderTracker>();
+            if (wanderTracker != null)
+            {
+                if (!state)
+                {
+                    _wasWanderTrackerEnabled = wanderTracker.enabled;
+                    wanderTracker.enabled = false;
+                }
+                else
+                {
+                    wanderTracker.enabled = _wasWanderTrackerEnabled;
+                }
+            }
+
+            // 2. Контроллер эмоций НЕ отключаем, а переводим в режим переноски (IsCarried)
+            var emotionCtrl = companion.GetComponent<CompanionEmotionController>();
+            if (emotionCtrl != null)
+            {
+                emotionCtrl.IsCarried = !state;
             }
         }
 
@@ -279,31 +309,5 @@ namespace LivingCompanions.CastleLife
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 6. Next FixedUpdate: Player={Player.code?.transform.position}");
         }
 
-
-        private void ToggleCompanionEmotionsScripts(CharacterCustomization companion, bool state)
-        {
-            if (!state)
-            {
-                _disabledAiScripts.Clear();
-                foreach (var mb in companion.GetComponents<MonoBehaviour>())
-                {
-                    if (mb == null || !mb.enabled) continue;
-                    string typeName = mb.GetType().Name;
-                    if (typeName == "CastleWanderTracker" || typeName == "CompanionEmotionController")
-                    {
-                        mb.enabled = false;
-                        _disabledAiScripts.Add(mb);
-                    }
-                }
-            }
-            else
-            {
-                foreach (var mb in _disabledAiScripts)
-                {
-                    if (mb != null) mb.enabled = true;
-                }
-                _disabledAiScripts.Clear();
-            }
-        }
     }
 }

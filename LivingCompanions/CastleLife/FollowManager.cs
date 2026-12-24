@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 using LivingCompanions.Core;
+using LivingCompanions.Somatic.Visuals;
 
 namespace LivingCompanions.CastleLife
 {

@@ -123,7 +123,7 @@ namespace LivingCompanions.Somatic.Visuals
             if (_isLoading || _slapClips.Count > 0 || coroutineHost == null)
                 return;
 
-            string sfxDir = Path.Combine(ModConfig.ModDirectory, "sfx");
+            string sfxDir = Path.Combine(LivingCompanionsPlugin.ModDirectory, "sfx");
             if (!Directory.Exists(sfxDir))
             {
                 LivingCompanionsPlugin.Log?.LogWarning($"[EmotionAudio] SFX folder not found: {sfxDir}");

@@ -114,6 +114,7 @@
     <Compile Include="Core\BodyMorphCatalog.cs" />
     <Compile Include="Interactions\CarryManager.cs" />
     <Compile Include="Interactions\FurnitureCarryPatch.cs" />
+    <Compile Include="CastleLife\PoseLoader.cs" />
     <Compile Include="Interactions\RoleplayMenuUI.cs" />
     <Compile Include="Interactions\RoleplayPoseLoader.cs" />
     <Compile Include="Patches\CharacterPatch.cs" />

@@ -3,8 +3,9 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 using LivingCompanions.Core;
+using LivingCompanions.CastleLife;
 
-namespace LivingCompanions.CastleLife
+namespace LivingCompanions.Interactions
 {
     public class RoleplayMenuUI : MonoBehaviour
     {
@@ -54,7 +55,7 @@ namespace LivingCompanions.CastleLife
                 }
 
                 CharacterCustomization nearest = FindNearestVisibleCompanion(ModConfig.GrabDistance.Value);
-                bool canCallAnyone = SomaticBridge.HasAnyCallableCompanion();
+                bool canCallAnyone = FollowManager.HasAnyCallableCompanion();
 
                 if (nearest != null || canCallAnyone)
                 {
@@ -101,19 +102,19 @@ namespace LivingCompanions.CastleLife
             // 2. FOLLOW ME / STOP FOLLOW — только если рядом есть свободная целевая компаньонка
             if (_followBtnTrans != null)
             {
-                bool canFollow = comp != null && SomaticBridge.CanFollow(comp);
+                bool canFollow = comp != null && FollowManager.CanFollow(comp);
                 _followBtnTrans.gameObject.SetActive(canFollow);
 
                 if (canFollow && _followBtnText != null)
                 {
-                    _followBtnText.text = SomaticBridge.IsFollowing(comp) ? "STOP FOLLOW" : "FOLLOW ME";
+                    _followBtnText.text = FollowManager.IsFollowing(comp) ? "STOP FOLLOW" : "FOLLOW ME";
                 }
             }
 
             // 3. CALL — всегда, если есть хоть одна доступная для вызова компаньонка
             if (_callBtnTrans != null)
             {
-                _callBtnTrans.gameObject.SetActive(SomaticBridge.HasAnyCallableCompanion());
+                _callBtnTrans.gameObject.SetActive(FollowManager.HasAnyCallableCompanion());
             }
         }
 
@@ -165,7 +166,7 @@ namespace LivingCompanions.CastleLife
                     if (unit == null) continue;
 
                     Companion comp = unit.GetComponent<Companion>();
-                    if (comp == null || !SomaticBridge.CanCall(comp))
+                    if (comp == null || !FollowManager.CanCall(comp))
                         continue;
 
                     Transform iconTrans = Instantiate(chooser.iconPrefab);
@@ -195,7 +196,7 @@ namespace LivingCompanions.CastleLife
                             {
                                 RM.code.PlayOneShot(RM.code.sndSelectCompanion);
                             }
-                            SomaticBridge.CallCompanion(targetComp);
+                            FollowManager.CallCompanion(targetComp);
                         });
                     }
                 }
@@ -241,7 +242,7 @@ namespace LivingCompanions.CastleLife
                     Companion comp = target.GetComponent<Companion>();
                     if (comp != null)
                     {
-                        SomaticBridge.StopFollowing(comp);
+                        FollowManager.StopFollowing(comp);
                     }
                     CarryManager.Instance.StartCarry(target);
                 }
@@ -263,7 +264,7 @@ namespace LivingCompanions.CastleLife
                     Companion comp = target.GetComponent<Companion>();
                     if (comp != null)
                     {
-                        SomaticBridge.ToggleFollow(comp);
+                        FollowManager.ToggleFollow(comp);
                     }
                 }
             });
