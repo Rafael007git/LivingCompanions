@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using FurnitureAnimations;
 using UnityEngine;
+using LivingCompanions.Core;
 
 namespace LivingCompanions.Somatic.Physics
 {

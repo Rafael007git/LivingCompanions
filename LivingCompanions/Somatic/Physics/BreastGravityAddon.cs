@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 using Assets.DuckType.Jiggle;
+using LivingCompanions.Core;
 
 namespace LivingCompanions.Somatic.Physics
 {

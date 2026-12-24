@@ -5,6 +5,7 @@ using System.IO;
 using BepInEx;
 using UnityEngine;
 using UnityEngine.Networking;
+using LivingCompanions.Core;
 
 namespace LivingCompanions.Somatic.Visuals
 {
@@ -115,14 +116,14 @@ namespace LivingCompanions.Somatic.Visuals
 
         /// <summary>
         /// Однократная загрузка всех .ogg/.wav файлов из BepInEx\plugins\CompanionSomatic\sfx.
-        /// Вызывать в Plugin.Awake().
+        /// Вызывать в ModConfig.Awake().
         /// </summary>
         public static void LoadSfxPool(MonoBehaviour coroutineHost)
         {
             if (_isLoading || _slapClips.Count > 0 || coroutineHost == null)
                 return;
 
-            string sfxDir = Path.Combine(LivingCompanionsPlugin.ModDirectory, "sfx");
+            string sfxDir = Path.Combine(ModConfig.ModDirectory, "sfx");
             if (!Directory.Exists(sfxDir))
             {
                 LivingCompanionsPlugin.Log?.LogWarning($"[EmotionAudio] SFX folder not found: {sfxDir}");

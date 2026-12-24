@@ -140,7 +140,7 @@ namespace LivingCompanions.Somatic.Emotions
             _audioController = new EmotionAudioController();
 
             string charKey = GetCharacterKey();
-            if (!string.IsNullOrEmpty(charKey) && LivingCompanionsPlugin.EmotionMemory.TryGetValue(charKey, out var saved))
+            if (!string.IsNullOrEmpty(charKey) && ModConfig.EmotionMemory.TryGetValue(charKey, out var saved))
             {
                 Embarrassment = saved.Embarrassment;
                 Arousal = saved.Arousal;
@@ -329,7 +329,7 @@ namespace LivingCompanions.Somatic.Emotions
             string charKey = GetCharacterKey();
             if (!string.IsNullOrEmpty(charKey))
             {
-                LivingCompanionsPlugin.EmotionMemory[charKey] = new LivingCompanionsPlugin.SavedEmotionState
+                ModConfig.EmotionMemory[charKey] = new ModConfig.SavedEmotionState
                 {
                     Embarrassment = this.Embarrassment,
                     Arousal = this.Arousal
@@ -395,7 +395,7 @@ namespace LivingCompanions.Somatic.Emotions
 
         private void UpdateFaceBlush()
         {
-            if (_customization == null || _customization.body == null || LivingCompanionsPlugin.BlushTexture == null) return;
+            if (_customization == null || _customization.body == null || ModConfig.BlushTexture == null) return;
 
             Material[] mats = _customization.body.materials;
             if (mats == null || mats.Length <= 4) return;
@@ -431,11 +431,11 @@ namespace LivingCompanions.Somatic.Emotions
             }
 
             // 3. Ставим текстуру румянца на лицо, губы и уши
-            if (mats[1].GetTexture("_MakeUpMask2_RGB") != LivingCompanionsPlugin.BlushTexture)
+            if (mats[1].GetTexture("_MakeUpMask2_RGB") != ModConfig.BlushTexture)
             {
-                mats[1].SetTexture("_MakeUpMask2_RGB", LivingCompanionsPlugin.BlushTexture);
-                mats[2].SetTexture("_MakeUpMask2_RGB", LivingCompanionsPlugin.BlushTexture);
-                mats[4].SetTexture("_MakeUpMask2_RGB", LivingCompanionsPlugin.BlushTexture);
+                mats[1].SetTexture("_MakeUpMask2_RGB", ModConfig.BlushTexture);
+                mats[2].SetTexture("_MakeUpMask2_RGB", ModConfig.BlushTexture);
+                mats[4].SetTexture("_MakeUpMask2_RGB", ModConfig.BlushTexture);
             }
 
             // 4. Плавно меняем прозрачность и оттенок с учётом тона кожи персонажа
@@ -525,21 +525,21 @@ namespace LivingCompanions.Somatic.Emotions
             const float bothEnterThreshold = 0.18f;
             const float bothExitThreshold = 0.10f;
 
-            if (_activeBodyBlushTex == LivingCompanionsPlugin.BodyBlushBothTexture)
+            if (_activeBodyBlushTex == ModConfig.BodyBlushBothTexture)
             {
                 if (_topFlushCurrent < bothExitThreshold && _bottomFlushCurrent >= bothExitThreshold)
-                    desiredTex = LivingCompanionsPlugin.BodyBlushBottomTexture;
+                    desiredTex = ModConfig.BodyBlushBottomTexture;
                 else if (_bottomFlushCurrent < bothExitThreshold && _topFlushCurrent >= bothExitThreshold)
-                    desiredTex = LivingCompanionsPlugin.BodyBlushTopTexture;
+                    desiredTex = ModConfig.BodyBlushTopTexture;
             }
             else
             {
-                if (_topFlushCurrent >= bothEnterThreshold && _bottomFlushCurrent >= bothEnterThreshold && LivingCompanionsPlugin.BodyBlushBothTexture != null)
-                    desiredTex = LivingCompanionsPlugin.BodyBlushBothTexture;
-                else if (_topFlushCurrent >= _bottomFlushCurrent && LivingCompanionsPlugin.BodyBlushTopTexture != null)
-                    desiredTex = LivingCompanionsPlugin.BodyBlushTopTexture;
-                else if (LivingCompanionsPlugin.BodyBlushBottomTexture != null)
-                    desiredTex = LivingCompanionsPlugin.BodyBlushBottomTexture;
+                if (_topFlushCurrent >= bothEnterThreshold && _bottomFlushCurrent >= bothEnterThreshold && ModConfig.BodyBlushBothTexture != null)
+                    desiredTex = ModConfig.BodyBlushBothTexture;
+                else if (_topFlushCurrent >= _bottomFlushCurrent && ModConfig.BodyBlushTopTexture != null)
+                    desiredTex = ModConfig.BodyBlushTopTexture;
+                else if (ModConfig.BodyBlushBottomTexture != null)
+                    desiredTex = ModConfig.BodyBlushBottomTexture;
             }
 
             if (desiredTex != null)
@@ -672,12 +672,13 @@ namespace LivingCompanions.Somatic.Emotions
             bool canApplyStandingPose = !isMoving && _stopDelayTimer <= 0.001f;
             float targetStandingWeight = canApplyStandingPose ? _coverBlendWeight : 0f;
             float standBlendSpeed = isMoving ? 8.0f : 2.5f; // Сбрасываем мгновенно при старте бега, возвращаем плавно
+            Transform hipTransform = null;
 
             _standingPoseWeight = Mathf.MoveTowards(_standingPoseWeight, targetStandingWeight, standBlendSpeed * dt);
 
             // Опускаем таз (hip) по высоте из позы, чтобы ступни стояли на полу без левитации
             if (_standingPoseWeight > 0.001f && _assignedCoverPose.HasHipPosition &&
-                _boneTransforms.TryGetValue("hip", out Transform hipTransform) && hipTransform != null)
+                _boneTransforms.TryGetValue("hip", out hipTransform) && hipTransform != null)
             {
                 hipTransform.localPosition = Vector3.Lerp(
                     hipTransform.localPosition,

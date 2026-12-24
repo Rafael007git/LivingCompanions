@@ -1,9 +1,9 @@
-﻿using CompanionSomatic;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEngine;
+using LivingCompanions.Core;
 
 namespace LivingCompanions.Somatic.Visuals
 {

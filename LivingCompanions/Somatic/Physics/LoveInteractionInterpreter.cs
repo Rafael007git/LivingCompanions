@@ -1,6 +1,8 @@
 ﻿using FurnitureAnimations;
 using System.Collections.Generic;
 using UnityEngine;
+using LivingCompanions.Core;
+using LivingCompanions.Somatic.Emotions;
 
 namespace LivingCompanions.Somatic.Physics
 {

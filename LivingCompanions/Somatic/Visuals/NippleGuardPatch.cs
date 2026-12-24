@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using HarmonyLib;
+using LivingCompanions.Core;
 
 namespace LivingCompanions.Somatic.Visuals
 {

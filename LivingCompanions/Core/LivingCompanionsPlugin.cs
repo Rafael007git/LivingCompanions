@@ -94,7 +94,7 @@ namespace LivingCompanions.Core
             }
         }
 
-        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, LoadSceneMode mode)
         {
             StartCoroutine(RecordEntryAfterLoad());
         }

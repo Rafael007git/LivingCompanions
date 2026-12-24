@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
+using LivingCompanions.Core;
 
 namespace LivingCompanions.Somatic.Emotions
 {
@@ -258,7 +259,7 @@ namespace LivingCompanions.Somatic.Emotions
         };
 
         /// <summary>
-        /// Вызывай в Plugin.Update():
+        /// Вызывай в ModConfig.Update():
         /// Alt + 1..7 — включить скомпилированный пресет мимики
         /// Alt + ] / [ — листать пресеты по кругу
         /// Alt + Up / Down — изменить общую интенсивность (масштаб весов)

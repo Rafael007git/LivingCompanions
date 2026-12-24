@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using LivingCompanions.Core;
 
 namespace LivingCompanions.Somatic.Visuals
 {
