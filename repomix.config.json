@@ -1,0 +1,21 @@
+{
+  "output": {
+    "style": "xml",
+    "removeComments": false,
+    "showLineNumbers": false
+  },
+  "include": [
+    "**/*.cs",
+    "**/*.csproj"
+  ],
+  "ignore": {
+    "useGitignore": true,
+    "customPatterns": [
+      "**/bin/**",
+      "**/obj/**",
+      "**/.vs/**",
+      "**/*.Designer.cs",
+      "**/Properties/**"
+    ]
+  }
+}
