@@ -137,4 +137,8 @@
     <Folder Include="Assets\poses\" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <PropertyGroup>
+    <PostBuildEvent>if not exist "C:\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\BepInEx\plugins\LivingCompanions\" mkdir "C:\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\BepInEx\plugins\LivingCompanions\"
+copy /Y "$(TargetDir)$(TargetName).*" "C:\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\BepInEx\plugins\LivingCompanions\"</PostBuildEvent>
+  </PropertyGroup>
 </Project>
