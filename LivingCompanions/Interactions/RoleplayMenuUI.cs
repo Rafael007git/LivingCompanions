@@ -1,25 +1,35 @@
 ﻿using System.Collections.Generic;
 using HarmonyLib;
+using LivingCompanions.CastleLife;
+using LivingCompanions.Core;
 using UnityEngine;
 using UnityEngine.UI;
-using LivingCompanions.Core;
-using LivingCompanions.CastleLife;
 
 namespace LivingCompanions.Interactions
 {
     public class RoleplayMenuUI : MonoBehaviour
     {
+        public static RoleplayMenuUI Instance { get; private set; }
         public static bool IsChoosingCallCompanion { get; private set; }
 
-        private GameObject _customPanel;
+        private readonly List<GameObject> _nativeCombatButtons = new List<GameObject>();
+        private readonly List<GameObject> _castleRoleplayButtons = new List<GameObject>();
+        private bool _panelCommandsInitialized;
+
         private CharacterCustomization _targetCompanion;
 
         private Transform _carryBtnTrans;
+        private Text _carryBtnText;
+
         private Transform _followBtnTrans;
         private Text _followBtnText;
+
         private Transform _callBtnTrans;
 
-        private bool IsMenuOpen => _customPanel != null && _customPanel.activeSelf;
+        private void Awake()
+        {
+            Instance = this;
+        }
 
         private void Update()
         {
@@ -28,25 +38,87 @@ namespace LivingCompanions.Interactions
                 IsChoosingCallCompanion = false;
             }
 
-            if (IsMenuOpen)
+            // Поддерживаем актуальность кнопок, пока удержана R в замке
+            if (Global.code != null && Global.code.uiCombat != null && Global.code.uiCombat.panelCommands != null &&
+                Global.code.uiCombat.panelCommands.activeSelf && IsInCastle())
             {
-                Cursor.visible = true;
-                Cursor.lockState = CursorLockMode.None;
+                RefreshButtonsVisibility();
+            }
+        }
+
+        public static bool IsInCastle()
+        {
+            return Global.code != null &&
+                   Global.code.curlocation != null &&
+                   Global.code.curlocation.locationType == LocationType.home;
+        }
+
+        public void OnCastleCommandMenuOpened()
+        {
+            if (Global.code == null || Global.code.uiCombat == null || Global.code.uiCombat.panelCommands == null)
+                return;
+
+            if (IsChoosingCallCompanion)
+            {
+                CancelCallChooser();
+                return;
             }
 
-            if (Input.GetKeyDown(ModConfig.InteractionKey.Value))
-            {
-                if (IsChoosingCallCompanion)
-                {
-                    CancelCallChooser();
-                    return;
-                }
+            _targetCompanion = CarryManager.IsCarrying ? null : FindNearestVisibleCompanion(ModConfig.GrabDistance.Value);
+            bool canCallAnyone = FollowManager.HasAnyCallableCompanion();
 
-                if (IsMenuOpen)
-                {
-                    CloseMenu();
-                    return;
-                }
+            if (!CarryManager.IsCarrying && _targetCompanion == null && !canCallAnyone)
+                return;
+
+            GameObject panelCommands = Global.code.uiCombat.panelCommands;
+            EnsurePanelCommandsBuilt(panelCommands);
+            SetCastleMode(true);
+            RefreshButtonsVisibility();
+
+            panelCommands.SetActive(true);
+        }
+
+        public void OnCombatCommandMenuOpened()
+        {
+            if (!_panelCommandsInitialized) return;
+            SetCastleMode(false);
+        }
+
+        private void EnsurePanelCommandsBuilt(GameObject panelCommands)
+        {
+            if (_panelCommandsInitialized) return;
+
+            _nativeCombatButtons.Clear();
+            Transform templateBtn = null;
+
+            // Ищем кнопки по всей вложенности panelCommands, а не только среди прямых детей
+            Button[] allButtons = panelCommands.GetComponentsInChildren<Button>(true);
+            for (int i = 0; i < allButtons.Length; i++)
+            {
+                Button btn = allButtons[i];
+                if (btn == null) continue;
+
+                _nativeCombatButtons.Add(btn.gameObject);
+                if (templateBtn == null)
+                    templateBtn = btn.transform;
+            }
+
+            if (templateBtn == null)
+            {
+                LivingCompanionsPlugin.Log.LogError("[RoleplayMenuUI] No Button found inside panelCommands!");
+                return;
+            }
+
+            Transform container = templateBtn.parent;
+
+            // 1. CARRY / PUT DOWN
+            _carryBtnTrans = Instantiate(templateBtn, container);
+            _carryBtnTrans.name = "LC_CarryBtn";
+            _carryBtnText = _carryBtnTrans.GetComponentInChildren<Text>();
+            SetupOptionButton(_carryBtnTrans, "CARRY", () =>
+            {
+                CharacterCustomization target = _targetCompanion;
+                CloseCommandPanel();
 
                 if (CarryManager.IsCarrying)
                 {
@@ -54,49 +126,112 @@ namespace LivingCompanions.Interactions
                     return;
                 }
 
-                CharacterCustomization nearest = FindNearestVisibleCompanion(ModConfig.GrabDistance.Value);
-                bool canCallAnyone = FollowManager.HasAnyCallableCompanion();
-
-                if (nearest != null || canCallAnyone)
+                if (target != null)
                 {
-                    OpenMenu(nearest);
+                    Companion comp = target.GetComponent<Companion>();
+                    if (comp != null)
+                    {
+                        FollowManager.StopFollowing(comp);
+                    }
+                    CarryManager.Instance.StartCarry(target);
+                }
+            });
+
+            // 2. FOLLOW ME / STOP FOLLOW
+            _followBtnTrans = Instantiate(templateBtn, container);
+            _followBtnTrans.name = "LC_FollowBtn";
+            _followBtnText = _followBtnTrans.GetComponentInChildren<Text>();
+            SetupOptionButton(_followBtnTrans, "FOLLOW ME", () =>
+            {
+                CharacterCustomization target = _targetCompanion;
+                CloseCommandPanel();
+
+                if (target != null)
+                {
+                    Companion comp = target.GetComponent<Companion>();
+                    if (comp != null)
+                    {
+                        FollowManager.ToggleFollow(comp);
+                    }
+                }
+            });
+
+            // 3. CALL (открывает нативное окно uiChooseCompanion с портретами)
+            _callBtnTrans = Instantiate(templateBtn, container);
+            _callBtnTrans.name = "LC_CallBtn";
+            SetupOptionButton(_callBtnTrans, "CALL", () =>
+            {
+                CloseCommandPanel();
+                OpenCallChooser();
+            });
+
+            _castleRoleplayButtons.Clear();
+            _castleRoleplayButtons.Add(_carryBtnTrans.gameObject);
+            _castleRoleplayButtons.Add(_followBtnTrans.gameObject);
+            _castleRoleplayButtons.Add(_callBtnTrans.gameObject);
+
+            // Если у контейнера нет LayoutGroup, расставляем кнопки по координатам штатных
+            if (container.GetComponent<LayoutGroup>() == null && _nativeCombatButtons.Count > 0)
+            {
+                RectTransform firstRect = _nativeCombatButtons[0].GetComponent<RectTransform>();
+                float stepY = 46f;
+                if (_nativeCombatButtons.Count >= 2)
+                {
+                    RectTransform secondRect = _nativeCombatButtons[1].GetComponent<RectTransform>();
+                    float diff = Mathf.Abs(firstRect.anchoredPosition.y - secondRect.anchoredPosition.y);
+                    if (diff > 10f) stepY = diff;
+                }
+
+                for (int i = 0; i < _castleRoleplayButtons.Count; i++)
+                {
+                    RectTransform rt = _castleRoleplayButtons[i].GetComponent<RectTransform>();
+                    if (rt != null && firstRect != null)
+                    {
+                        rt.anchoredPosition = new Vector2(firstRect.anchoredPosition.x, firstRect.anchoredPosition.y - stepY * i);
+                    }
                 }
             }
+
+            _panelCommandsInitialized = true;
+            SetCastleMode(false);
         }
 
-        private void OpenMenu(CharacterCustomization companion)
+        private void SetCastleMode(bool castleMode)
         {
-            if (Global.code == null || Global.code.uiCombat == null || Global.code.uiCombat.interactionOptionsPanel == null)
+            for (int i = 0; i < _nativeCombatButtons.Count; i++)
             {
-                LivingCompanionsPlugin.Log.LogError("[RoleplayMenuUI] Global.code.uiCombat.interactionOptionsPanel is unavailable!");
-                return;
+                if (_nativeCombatButtons[i] != null)
+                    _nativeCombatButtons[i].SetActive(!castleMode);
             }
 
-            _targetCompanion = companion;
-
-            if (_customPanel == null)
+            for (int i = 0; i < _castleRoleplayButtons.Count; i++)
             {
-                BuildNativePanel();
-            }
-
-            RefreshButtonsVisibility();
-
-            if (_customPanel != null)
-            {
-                _customPanel.SetActive(true);
-                Cursor.visible = true;
-                Cursor.lockState = CursorLockMode.None;
+                if (_castleRoleplayButtons[i] != null)
+                    _castleRoleplayButtons[i].SetActive(castleMode);
             }
         }
 
         private void RefreshButtonsVisibility()
         {
+            if (!_panelCommandsInitialized) return;
+
+            if (CarryManager.IsCarrying)
+            {
+                if (_carryBtnTrans != null) _carryBtnTrans.gameObject.SetActive(true);
+                if (_carryBtnText != null) _carryBtnText.text = "PUT DOWN";
+                if (_followBtnTrans != null) _followBtnTrans.gameObject.SetActive(false);
+                if (_callBtnTrans != null) _callBtnTrans.gameObject.SetActive(false);
+                return;
+            }
+
             Companion comp = _targetCompanion != null ? _targetCompanion.GetComponent<Companion>() : null;
 
-            // 1. CARRY — только если рядом есть целевая компаньонка
+            // 1. CARRY — только если рядом в кадре есть целевая компаньонка
             if (_carryBtnTrans != null)
             {
                 _carryBtnTrans.gameObject.SetActive(_targetCompanion != null);
+                if (_carryBtnText != null)
+                    _carryBtnText.text = "CARRY";
             }
 
             // 2. FOLLOW ME / STOP FOLLOW — только если рядом есть свободная целевая компаньонка
@@ -118,22 +253,17 @@ namespace LivingCompanions.Interactions
             }
         }
 
-        private void CloseMenu()
+        private void CloseCommandPanel()
         {
-            if (_customPanel != null)
+            if (Global.code != null && Global.code.uiCombat != null && Global.code.uiCombat.panelCommands != null)
             {
-                _customPanel.SetActive(false);
+                Global.code.uiCombat.panelCommands.SetActive(false);
             }
             _targetCompanion = null;
-
-            Cursor.visible = false;
-            Cursor.lockState = CursorLockMode.Locked;
         }
 
         private void OpenCallChooser()
         {
-            CloseMenu();
-
             if (Global.code == null || Global.code.uiChooseCompanion == null)
             {
                 LivingCompanionsPlugin.Log.LogError("[RoleplayMenuUI] Global.code.uiChooseCompanion is unavailable!");
@@ -217,84 +347,6 @@ namespace LivingCompanions.Interactions
             }
         }
 
-        private void BuildNativePanel()
-        {
-            GameObject origPanel = Global.code.uiCombat.interactionOptionsPanel;
-            _customPanel = Instantiate(origPanel, origPanel.transform.parent);
-            _customPanel.name = "CompanionRoleplayOptionsPanel";
-
-            List<Transform> children = new List<Transform>();
-            for (int i = 0; i < _customPanel.transform.childCount; i++)
-            {
-                children.Add(_customPanel.transform.GetChild(i));
-            }
-
-            if (children.Count == 0) return;
-
-            // 1. CARRY
-            _carryBtnTrans = children[0];
-            SetupOptionButton(_carryBtnTrans, "CARRY", () =>
-            {
-                CharacterCustomization target = _targetCompanion;
-                CloseMenu();
-                if (target != null)
-                {
-                    Companion comp = target.GetComponent<Companion>();
-                    if (comp != null)
-                    {
-                        FollowManager.StopFollowing(comp);
-                    }
-                    CarryManager.Instance.StartCarry(target);
-                }
-            });
-
-            // 2. FOLLOW ME / STOP FOLLOW
-            _followBtnTrans = children.Count > 1
-                ? children[1]
-                : Instantiate(_carryBtnTrans, _customPanel.transform);
-
-            _followBtnText = _followBtnTrans.GetComponentInChildren<Text>();
-
-            SetupOptionButton(_followBtnTrans, "FOLLOW ME", () =>
-            {
-                CharacterCustomization target = _targetCompanion;
-                CloseMenu();
-                if (target != null)
-                {
-                    Companion comp = target.GetComponent<Companion>();
-                    if (comp != null)
-                    {
-                        FollowManager.ToggleFollow(comp);
-                    }
-                }
-            });
-
-            // 3. CALL
-            _callBtnTrans = children.Count > 2
-                ? children[2]
-                : Instantiate(_carryBtnTrans, _customPanel.transform);
-
-            SetupOptionButton(_callBtnTrans, "CALL", OpenCallChooser);
-
-            // 4. CLOSE
-            Transform closeBtnTrans = children.Count > 3
-                ? children[3]
-                : Instantiate(_carryBtnTrans, _customPanel.transform);
-
-            SetupOptionButton(closeBtnTrans, "CLOSE", CloseMenu);
-
-            // Order top to bottom: CARRY -> FOLLOW -> CALL -> CLOSE
-            _carryBtnTrans.SetAsFirstSibling();
-            _followBtnTrans.SetSiblingIndex(1);
-            _callBtnTrans.SetSiblingIndex(2);
-            closeBtnTrans.SetAsLastSibling();
-
-            for (int i = 4; i < children.Count; i++)
-            {
-                Destroy(children[i].gameObject);
-            }
-        }
-
         private void SetupOptionButton(Transform btnTransform, string label, UnityEngine.Events.UnityAction onClickAction)
         {
             btnTransform.gameObject.SetActive(true);
@@ -363,6 +415,29 @@ namespace LivingCompanions.Interactions
 
             return bestTarget;
         }
+    }
 
+    [HarmonyPatch(typeof(Global), "HandleKeys")]
+    public static class GlobalCommandMenuCastlePatch
+    {
+        [HarmonyPostfix]
+        public static void Postfix(Global __instance)
+        {
+            if (__instance == null || __instance.uiCombat == null || __instance.uiCombat.panelCommands == null)
+                return;
+
+            if (PMC_Input.CommandingDown)
+            {
+                if (RoleplayMenuUI.IsInCastle())
+                {
+                    RoleplayMenuUI.Instance?.OnCastleCommandMenuOpened();
+                }
+                else
+                {
+                    RoleplayMenuUI.Instance?.OnCombatCommandMenuOpened();
+                }
+            }
+        }
     }
 }
+
