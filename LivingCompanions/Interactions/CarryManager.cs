@@ -141,7 +141,7 @@ namespace LivingCompanions.Interactions
 
             // 3. Отключаем штатный Animator компаньонки и сразу ставим её на якорь
             _companionAnimator = companion.GetComponentInChildren<Animator>();
-            if (_companionAnimator != null) _companionAnimator.enabled = false;
+            // if (_companionAnimator != null) _companionAnimator.enabled = false;
 
             companion.transform.position = _attachAnchor.TransformPoint(ModConfig.CarryLocalPosOffset.Value);
             companion.transform.rotation = _attachAnchor.rotation * Quaternion.Euler(ModConfig.CarryLocalRotOffset.Value);
@@ -159,7 +159,7 @@ namespace LivingCompanions.Interactions
                     priority: 30,
                     targetWeight: 1.0f,
                     blendSpeed: 8.0f,
-                    applyHipPosition: false
+                    applyHipPosition: true
                 );
             }
 
