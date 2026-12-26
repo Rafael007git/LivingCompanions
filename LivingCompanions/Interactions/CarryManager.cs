@@ -312,10 +312,14 @@ namespace LivingCompanions.Interactions
         [HarmonyPatch(typeof(ThirdPersonCharacter), nameof(ThirdPersonCharacter.Move))]
         public static class PlayerWalkMovePatch
         {
+            private const float CarryWalkSpeed = 0.50f;
+            private const float CarryFastWalkSpeed = 0.75f;
+            private const float CarryFastWalkStaminaDrain = 125.0f;
+
             [HarmonyPrefix]
             public static void Prefix(ThirdPersonCharacter __instance, ref Vector3 move, ref bool crouch, ref bool jump)
             {
-                if (!CarryManager.IsCarrying || Player.code == null)
+                if (!CarryManager.IsCarrying || Player.code == null || Player.code.customization == null)
                     return;
 
                 if (__instance.gameObject != Player.code.gameObject)
@@ -324,9 +328,31 @@ namespace LivingCompanions.Interactions
                 jump = false;
                 crouch = false;
 
-                if (move.sqrMagnitude > 0.25f)
+                bool isMoving = move.sqrMagnitude > 0.01f;
+                bool wantsFastWalk = Player.code.customization.sprinting && isMoving;
+
+                // Гасим наклонную спринтерскую стойку — корпус остаётся прямым, шаг укороченный и частый
+                if (Player.code.customization.sprinting)
                 {
-                    move = move.normalized * 0.5f;
+                    Player.code.customization.Unsprint();
+                }
+
+                if (wantsFastWalk && Player.code._ID != null)
+                {
+                    if (Player.code._ID.stamina > 15f)
+                    {
+                        Player.code._ID.stamina = Mathf.Max(0f, Player.code._ID.stamina - CarryFastWalkStaminaDrain * Time.deltaTime);
+                    }
+                    else
+                    {
+                        wantsFastWalk = false;
+                    }
+                }
+
+                float maxSpeed = wantsFastWalk ? CarryFastWalkSpeed : CarryWalkSpeed;
+                if (move.sqrMagnitude > maxSpeed * maxSpeed)
+                {
+                    move = move.normalized * maxSpeed;
                 }
             }
         }

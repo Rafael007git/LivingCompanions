@@ -23,7 +23,7 @@ namespace LivingCompanions.Core
     {
         public const string PluginGuid = "com.lorifel007.livingcompanions";
         public const string PluginName = "Living Companions";
-        public const string PluginVersion = "0.2.1";
+        public const string PluginVersion = "0.2.2";
 
         public static LivingCompanionsPlugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
