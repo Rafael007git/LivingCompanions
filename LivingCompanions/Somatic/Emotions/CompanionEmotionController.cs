@@ -97,7 +97,8 @@ namespace LivingCompanions.Somatic.Emotions
         // Кэш трансформов костей скелета и выбранный вариант позы ENF
         private readonly Dictionary<string, Transform> _boneTransforms = new Dictionary<string, Transform>();
         private readonly FaceExpressions _faceExpressions = new FaceExpressions();
-        private CoverPoseData _assignedCoverPose;
+        private CompanionPoseOverlay _poseOverlay;
+        private UnifiedPoseData _assignedCoverPose;
         private float _coverBlendWeight;
         private float _standingPoseWeight;
         private float _stopDelayTimer;
@@ -131,6 +132,7 @@ namespace LivingCompanions.Somatic.Emotions
             _faceExpressions.Initialize(_customization);
 
             _navAgent = GetComponent<UnityEngine.AI.NavMeshAgent>();
+            _poseOverlay = GetComponent<CompanionPoseOverlay>() ?? gameObject.AddComponent<CompanionPoseOverlay>();
             CacheAllPoseBones();
             AssignCoverPoseVariant();
 
@@ -179,7 +181,7 @@ namespace LivingCompanions.Somatic.Emotions
                     if (t == null) continue;
                     string boneName = t.name;
 
-                    if (PoseLoader.UpperBodyBones.Contains(boneName) || PoseLoader.LowerBodyBones.Contains(boneName))
+                    if (BoneMasks.AllBody.Contains(boneName))
                     {
                         if (!_boneTransforms.ContainsKey(boneName))
                             _boneTransforms[boneName] = t;
@@ -637,11 +639,16 @@ namespace LivingCompanions.Somatic.Emotions
 
         private void UpdateCoverPose()
         {
+            if (_poseOverlay == null)
+                _poseOverlay = GetComponent<CompanionPoseOverlay>() ?? gameObject.AddComponent<CompanionPoseOverlay>();
+
             if (_coverBlendWeight <= 0.001f || _assignedCoverPose == null)
             {
                 _lastPosition = transform.position;
                 _standingPoseWeight = 0f;
                 _stopDelayTimer = 0f;
+                _poseOverlay.StopLayer("enf_cover_arms", immediate: true);
+                _poseOverlay.StopLayer("enf_cover_body", immediate: true);
                 return;
             }
 
@@ -669,41 +676,42 @@ namespace LivingCompanions.Somatic.Emotions
                 _stopDelayTimer = Mathf.MoveTowards(_stopDelayTimer, 0f, dt);
             }
 
-            // Ноги и корпус возвращаются в позу только когда движение прекратилось И прошло 0.5 сек
+            // Ноги и корпус возвращаются в позу только когда движение прекратилось И прошло 0.3 сек
             bool canApplyStandingPose = !isMoving && _stopDelayTimer <= 0.001f;
             float targetStandingWeight = canApplyStandingPose ? _coverBlendWeight : 0f;
-            float standBlendSpeed = isMoving ? 8.0f : 2.5f; // Сбрасываем мгновенно при старте бега, возвращаем плавно
-            Transform hipTransform = null;
+            float standBlendSpeed = isMoving ? 8.0f : 2.5f;
 
             _standingPoseWeight = Mathf.MoveTowards(_standingPoseWeight, targetStandingWeight, standBlendSpeed * dt);
 
-            // Опускаем таз (hip) по высоте из позы, чтобы ступни стояли на полу без левитации
-            if (_standingPoseWeight > 0.001f && _assignedCoverPose.HasHipPosition &&
-                _boneTransforms.TryGetValue("hip", out hipTransform) && hipTransform != null)
+            // 1. Руки прикрывают грудь/пах с общим весом стыда (_coverBlendWeight) даже на ходу
+            var armsLayer = _poseOverlay.SetPoseLayer(
+                "enf_cover_arms",
+                _assignedCoverPose,
+                BoneMasks.ArmsOnly,
+                priority: 10,
+                targetWeight: _coverBlendWeight,
+                blendSpeed: 100f, // вес уже сглажен контроллером
+                applyHipPosition: false
+            );
+            if (armsLayer != null) armsLayer.CurrentWeight = _coverBlendWeight;
+
+            // 2. Корпус, таз и ноги применяются только при остановке (_standingPoseWeight)
+            if (_standingPoseWeight > 0.001f)
             {
-                hipTransform.localPosition = Vector3.Lerp(
-                    hipTransform.localPosition,
-                    _assignedCoverPose.HipLocalPosition,
-                    _standingPoseWeight
+                var bodyLayer = _poseOverlay.SetPoseLayer(
+                    "enf_cover_body",
+                    _assignedCoverPose,
+                    BoneMasks.NonArmBody,
+                    priority: 11,
+                    targetWeight: _standingPoseWeight,
+                    blendSpeed: 100f,
+                    applyHipPosition: true
                 );
+                if (bodyLayer != null) bodyLayer.CurrentWeight = _standingPoseWeight;
             }
-
-            foreach (var kvp in _assignedCoverPose.BoneRotations)
+            else
             {
-                string boneName = kvp.Key;
-                bool isArmBone = PoseLoader.ArmBones.Contains(boneName);
-
-                float weight = isArmBone ? _coverBlendWeight : _standingPoseWeight;
-                if (weight <= 0.001f) continue;
-
-                if (_boneTransforms.TryGetValue(boneName, out Transform boneTransform) && boneTransform != null)
-                {
-                    boneTransform.localRotation = Quaternion.Slerp(
-                        boneTransform.localRotation,
-                        kvp.Value,
-                        weight
-                    );
-                }
+                _poseOverlay.StopLayer("enf_cover_body", immediate: true);
             }
         }
 
@@ -774,11 +782,12 @@ namespace LivingCompanions.Somatic.Emotions
 
         private void AssignCoverPoseVariant()
         {
-            if (PoseLoader.CoverPoseVariants.Count == 0) return;
+            var variants = CompanionPoseOverlay.GetPoseNamesByPrefix("enf_cover-");
+            if (variants == null || variants.Count == 0) return;
 
             string key = GetCharacterKey() ?? gameObject.name;
-            int index = Mathf.Abs(key.GetHashCode()) % PoseLoader.CoverPoseVariants.Count;
-            _assignedCoverPose = PoseLoader.CoverPoseVariants[index];
+            int index = Mathf.Abs(key.GetHashCode()) % variants.Count;
+            _assignedCoverPose = CompanionPoseOverlay.LoadPose(variants[index]);
         }
 
         public void AddArousal(float amount)

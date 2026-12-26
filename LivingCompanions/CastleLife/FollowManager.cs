@@ -269,7 +269,8 @@ namespace LivingCompanions.CastleLife
 
             // Здесь запускаем анимацию приветствия/книксена после прибытия
             float holdTime = UnityEngine.Random.Range(0.5f, 1.5f);
-            SomaticGesturePlayer.PlayRandomPoseByPrefix(comp, "curtsy", holdDuration: holdTime);
+            var overlay = comp.GetComponent<CompanionPoseOverlay>() ?? comp.gameObject.AddComponent<CompanionPoseOverlay>();
+            overlay.PlayRandomGestureByPrefix("curtsy", "curtsy", BoneMasks.AllBody, priority: 25, holdDuration: holdTime);
 
             LivingCompanionsPlugin.Log?.LogInfo($"[FollowManager] {comp.name} arrived to the call of player.");
         }

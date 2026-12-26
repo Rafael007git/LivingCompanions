@@ -6,45 +6,48 @@ namespace LivingCompanions.Core
     public static class BoneMasks
     {
         /// <summary>
-        /// Все разрешённые кости скелета (без служебных костей физики груди/ягодиц и сокетов оружия).
+        /// Все разрешённые кости скелета SWPT (строго по иерархии Daz Genesis 8 из DioramaConstants).
         /// </summary>
         public static readonly HashSet<string> AllBody = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "hip", "pelvis", "spine", "chest", "chestUpper", "neck", "head",
-            "clavicle_L", "upperArm_L", "foreArm_L", "hand_L",
-            "clavicle_R", "upperArm_R", "foreArm_R", "hand_R",
-            "thigh_L", "shin_L", "foot_L", "toe_L",
-            "thigh_R", "shin_R", "foot_R", "toe_R",
-            "thumb_01_L", "thumb_02_L", "thumb_03_L",
-            "index_01_L", "index_02_L", "index_03_L",
-            "middle_01_L", "middle_02_L", "middle_03_L",
-            "ring_01_L", "ring_02_L", "ring_03_L",
-            "pinky_01_L", "pinky_02_L", "pinky_03_L",
-            "thumb_01_R", "thumb_02_R", "thumb_03_R",
-            "index_01_R", "index_02_R", "index_03_R",
-            "middle_01_R", "middle_02_R", "middle_03_R",
-            "ring_01_R", "ring_02_R", "ring_03_R",
-            "pinky_01_R", "pinky_02_R", "pinky_03_R"
+            "hip", "pelvis",
+            "lThighBend", "lThighTwist", "lShin", "lFoot", "lToe",
+            "rThighBend", "rThighTwist", "rShin", "rFoot", "rToe",
+            "abdomenLower", "abdomenUpper", "chestLower", "chestUpper",
+            "neckLower", "neckUpper", "head",
+            "lCollar", "lShldrBend", "lShldrTwist", "lForearmBend", "lForearmTwist", "lHand",
+            "rCollar", "rShldrBend", "rShldrTwist", "rForearmBend", "rForearmTwist", "rHand",
+            "lThumb1", "lThumb2", "lThumb3",
+            "lIndex1", "lIndex2", "lIndex3",
+            "lMid1", "lMid2", "lMid3",
+            "lRing1", "lRing2", "lRing3",
+            "lPinky1", "lPinky2", "lPinky3",
+            "rThumb1", "rThumb2", "rThumb3",
+            "rIndex1", "rIndex2", "rIndex3",
+            "rMid1", "rMid2", "rMid3",
+            "rRing1", "rRing2", "rRing3",
+            "rPinky1", "rPinky2", "rPinky3"
         };
 
         /// <summary>
-        /// Верхняя часть тела (от позвоночника до головы и рук) — для поз носителя на ходу.
+        /// Верхняя часть тела (от живота до головы и рук) — для поз носителя на ходу.
         /// </summary>
         public static readonly HashSet<string> UpperBody = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "spine", "chest", "chestUpper", "neck", "head",
-            "clavicle_L", "upperArm_L", "foreArm_L", "hand_L",
-            "clavicle_R", "upperArm_R", "foreArm_R", "hand_R",
-            "thumb_01_L", "thumb_02_L", "thumb_03_L",
-            "index_01_L", "index_02_L", "index_03_L",
-            "middle_01_L", "middle_02_L", "middle_03_L",
-            "ring_01_L", "ring_02_L", "ring_03_L",
-            "pinky_01_L", "pinky_02_L", "pinky_03_L",
-            "thumb_01_R", "thumb_02_R", "thumb_03_R",
-            "index_01_R", "index_02_R", "index_03_R",
-            "middle_01_R", "middle_02_R", "middle_03_R",
-            "ring_01_R", "ring_02_R", "ring_03_R",
-            "pinky_01_R", "pinky_02_R", "pinky_03_R"
+            "abdomenLower", "abdomenUpper", "chestLower", "chestUpper",
+            "neckLower", "neckUpper", "head",
+            "lCollar", "lShldrBend", "lShldrTwist", "lForearmBend", "lForearmTwist", "lHand",
+            "rCollar", "rShldrBend", "rShldrTwist", "rForearmBend", "rForearmTwist", "rHand",
+            "lThumb1", "lThumb2", "lThumb3",
+            "lIndex1", "lIndex2", "lIndex3",
+            "lMid1", "lMid2", "lMid3",
+            "lRing1", "lRing2", "lRing3",
+            "lPinky1", "lPinky2", "lPinky3",
+            "rThumb1", "rThumb2", "rThumb3",
+            "rIndex1", "rIndex2", "rIndex3",
+            "rMid1", "rMid2", "rMid3",
+            "rRing1", "rRing2", "rRing3",
+            "rPinky1", "rPinky2", "rPinky3"
         };
 
         /// <summary>
@@ -52,18 +55,30 @@ namespace LivingCompanions.Core
         /// </summary>
         public static readonly HashSet<string> ArmsOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "clavicle_L", "upperArm_L", "foreArm_L", "hand_L",
-            "clavicle_R", "upperArm_R", "foreArm_R", "hand_R",
-            "thumb_01_L", "thumb_02_L", "thumb_03_L",
-            "index_01_L", "index_02_L", "index_03_L",
-            "middle_01_L", "middle_02_L", "middle_03_L",
-            "ring_01_L", "ring_02_L", "ring_03_L",
-            "pinky_01_L", "pinky_02_L", "pinky_03_L",
-            "thumb_01_R", "thumb_02_R", "thumb_03_R",
-            "index_01_R", "index_02_R", "index_03_R",
-            "middle_01_R", "middle_02_R", "middle_03_R",
-            "ring_01_R", "ring_02_R", "ring_03_R",
-            "pinky_01_R", "pinky_02_R", "pinky_03_R"
+            "lCollar", "lShldrBend", "lShldrTwist", "lForearmBend", "lForearmTwist", "lHand",
+            "rCollar", "rShldrBend", "rShldrTwist", "rForearmBend", "rForearmTwist", "rHand",
+            "lThumb1", "lThumb2", "lThumb3",
+            "lIndex1", "lIndex2", "lIndex3",
+            "lMid1", "lMid2", "lMid3",
+            "lRing1", "lRing2", "lRing3",
+            "lPinky1", "lPinky2", "lPinky3",
+            "rThumb1", "rThumb2", "rThumb3",
+            "rIndex1", "rIndex2", "rIndex3",
+            "rMid1", "rMid2", "rMid3",
+            "rRing1", "rRing2", "rRing3",
+            "rPinky1", "rPinky2", "rPinky3"
+        };
+
+        /// <summary>
+        /// Все кости тела, кроме рук и ключиц (торс, голова, таз, ноги) — для стоячей части позы прикрытия.
+        /// </summary>
+        public static readonly HashSet<string> NonArmBody = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "hip", "pelvis",
+            "abdomenLower", "abdomenUpper", "chestLower", "chestUpper",
+            "neckLower", "neckUpper", "head",
+            "lThighBend", "lThighTwist", "lShin", "lFoot", "lToe",
+            "rThighBend", "rThighTwist", "rShin", "rFoot", "rToe"
         };
 
         /// <summary>
@@ -71,17 +86,18 @@ namespace LivingCompanions.Core
         /// </summary>
         public static readonly HashSet<string> SpineAndNeck = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "spine", "chest", "chestUpper", "neck", "head"
+            "abdomenLower", "abdomenUpper", "chestLower", "chestUpper",
+            "neckLower", "neckUpper", "head"
         };
 
         /// <summary>
-        /// Нижняя часть тела (таз и ноги) — для стоячих поз прикрытия, когда персонаж остановился.
+        /// Нижняя часть тела (таз и ноги).
         /// </summary>
         public static readonly HashSet<string> LowerBody = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "hip", "pelvis",
-            "thigh_L", "shin_L", "foot_L", "toe_L",
-            "thigh_R", "shin_R", "foot_R", "toe_R"
+            "lThighBend", "lThighTwist", "lShin", "lFoot", "lToe",
+            "rThighBend", "rThighTwist", "rShin", "rFoot", "rToe"
         };
 
         /// <summary>
@@ -92,7 +108,7 @@ namespace LivingCompanions.Core
             if (string.IsNullOrEmpty(boneName)) return false;
 
             string lower = boneName.ToLowerInvariant();
-            if (lower.Contains("breast") || lower.Contains("boob") ||
+            if (lower.Contains("breast") || lower.Contains("boob") || lower.Contains("pectoral") ||
                 lower.Contains("butt") || lower.Contains("glute") ||
                 lower.Contains("weapon") || lower.Contains("socket") ||
                 lower.Contains("jiggle"))

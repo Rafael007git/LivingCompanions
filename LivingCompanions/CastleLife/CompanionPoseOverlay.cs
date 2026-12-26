@@ -5,8 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Xml.Linq;
-using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace LivingCompanions.CastleLife
@@ -48,7 +46,7 @@ namespace LivingCompanions.CastleLife
         public bool IsStopping;
     }
 
-    [DefaultExecutionOrder(9500)]
+    [DefaultExecutionOrder(10000)]
     public class CompanionPoseOverlay : MonoBehaviour
     {
         private static readonly Dictionary<string, UnifiedPoseData> _poseCache =
@@ -72,6 +70,20 @@ namespace LivingCompanions.CastleLife
             if (_boneMap != null && _boneMap.Count > 0) return;
 
             _boneMap = new Dictionary<string, Transform>(StringComparer.OrdinalIgnoreCase);
+
+            var cc = GetComponent<CharacterCustomization>();
+            if (cc != null && cc.bonesNeedSave != null)
+            {
+                for (int i = 0; i < cc.bonesNeedSave.Count; i++)
+                {
+                    Transform t = cc.bonesNeedSave[i];
+                    if (t != null && !_boneMap.ContainsKey(t.name))
+                    {
+                        _boneMap.Add(t.name, t);
+                    }
+                }
+            }
+
             foreach (Transform t in GetComponentsInChildren<Transform>(true))
             {
                 if (t != null && !_boneMap.ContainsKey(t.name))
@@ -298,8 +310,12 @@ namespace LivingCompanions.CastleLife
                     targetRot = Quaternion.Slerp(targetRot, nextRot, t);
                 }
 
-                bone.localRotation = Quaternion.Slerp(bone.localRotation, targetRot, layer.CurrentWeight);
+                if (layer.CurrentWeight >= 0.999f)
+                    bone.localRotation = targetRot;
+                else
+                    bone.localRotation = Quaternion.Slerp(bone.localRotation, targetRot, layer.CurrentWeight);
             }
+
             if (layer.ApplyHipPosition && f0.HasHipPosition && _boneMap.TryGetValue("hip", out Transform hipBone) && hipBone != null)
             {
                 Vector3 targetPos = f0.HipLocalPosition;
@@ -321,7 +337,10 @@ namespace LivingCompanions.CastleLife
 
                 if (_boneMap.TryGetValue(boneName, out Transform bone) && bone != null)
                 {
-                    bone.localRotation = Quaternion.Slerp(bone.localRotation, kvp.Value, weight);
+                    if (weight >= 0.999f)
+                        bone.localRotation = kvp.Value;
+                    else
+                        bone.localRotation = Quaternion.Slerp(bone.localRotation, kvp.Value, weight);
                 }
             }
 

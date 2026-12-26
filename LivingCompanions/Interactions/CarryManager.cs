@@ -33,13 +33,12 @@ namespace LivingCompanions.Interactions
         }
         private readonly List<SavedRigidbodyState> _savedRigidbodies = new List<SavedRigidbodyState>();
 
-        private RoleplayBoneDriver _playerBoneDriver;
-        private RoleplayBoneDriver _companionBoneDriver;
+        private CompanionPoseOverlay _playerPoseOverlay;
+        private CompanionPoseOverlay _companionPoseOverlay;
 
         private void Awake()
         {
             Instance = this;
-            RoleplayPoseLoader.EnsureFolder();
         }
 
         private void LateUpdate()
@@ -85,7 +84,8 @@ namespace LivingCompanions.Interactions
                 return false;
 
             Transform playerRoot = Player.code.transform;
-            var playerBones = RoleplayPoseLoader.BuildBoneMap(playerRoot);
+            var playerOverlay = playerRoot.GetComponent<CompanionPoseOverlay>() ?? playerRoot.gameObject.AddComponent<CompanionPoseOverlay>();
+            var playerBones = playerOverlay.GetBoneMap();
 
             _attachAnchor = playerBones.TryGetValue("chestUpper", out Transform playerChestUpper)
                 ? playerChestUpper
@@ -147,21 +147,37 @@ namespace LivingCompanions.Interactions
             companion.transform.rotation = _attachAnchor.rotation * Quaternion.Euler(ModConfig.CarryLocalRotOffset.Value);
 
             // 4. Запускаем позу/анимацию "меня несут" на компаньонке
-            var carriedPose = RoleplayPoseLoader.LoadPoseOrAnimation("Carried_Default");
+            var carriedPose = CompanionPoseOverlay.LoadPose("Carried_Default");
             if (carriedPose != null)
             {
-                _companionBoneDriver = companion.gameObject.GetComponent<RoleplayBoneDriver>()
-                                       ?? companion.gameObject.AddComponent<RoleplayBoneDriver>();
-                _companionBoneDriver.StartPlayback(carriedPose, upperBodyOnly: false);
+                _companionPoseOverlay = companion.gameObject.GetComponent<CompanionPoseOverlay>()
+                                        ?? companion.gameObject.AddComponent<CompanionPoseOverlay>();
+                _companionPoseOverlay.SetPoseLayer(
+                    "carry_target",
+                    carriedPose,
+                    BoneMasks.AllBody,
+                    priority: 30,
+                    targetWeight: 1.0f,
+                    blendSpeed: 8.0f,
+                    applyHipPosition: false
+                );
             }
 
             // 5. Запускаем позу/анимацию переноски на игроке (ТОЛЬКО верхняя часть тела)
-            var carrierPose = RoleplayPoseLoader.LoadPoseOrAnimation("Carrier_Default");
+            var carrierPose = CompanionPoseOverlay.LoadPose("Carrier_Default");
             if (carrierPose != null)
             {
-                _playerBoneDriver = playerRoot.gameObject.GetComponent<RoleplayBoneDriver>()
-                                    ?? playerRoot.gameObject.AddComponent<RoleplayBoneDriver>();
-                _playerBoneDriver.StartPlayback(carrierPose, upperBodyOnly: true);
+                _playerPoseOverlay = playerRoot.gameObject.GetComponent<CompanionPoseOverlay>()
+                                     ?? playerRoot.gameObject.AddComponent<CompanionPoseOverlay>();
+                _playerPoseOverlay.SetPoseLayer(
+                    "carry_carrier",
+                    carrierPose,
+                    BoneMasks.UpperBody,
+                    priority: 30,
+                    targetWeight: 1.0f,
+                    blendSpeed: 8.0f,
+                    applyHipPosition: false
+                );
             }
 
             LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Игрок взял на руки компаньонку: {companion.name} в точке {playerRoot.position}");
@@ -184,8 +200,8 @@ namespace LivingCompanions.Interactions
                 dropRot = Quaternion.LookRotation(-p.forward);
             }
 
-            if (_playerBoneDriver != null) _playerBoneDriver.StopPlayback();
-            if (_companionBoneDriver != null) _companionBoneDriver.StopPlayback();
+            if (_playerPoseOverlay != null) _playerPoseOverlay.StopLayer("carry_carrier", fadeOutSpeed: 8.0f);
+            if (_companionPoseOverlay != null) _companionPoseOverlay.StopLayer("carry_target", fadeOutSpeed: 8.0f);
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 1. After BoneDriver: Player={p?.position}");
 
             _carriedCompanion.transform.position = dropPos;
@@ -247,8 +263,8 @@ namespace LivingCompanions.Interactions
 
             CharacterCustomization companion = _carriedCompanion;
 
-            if (_playerBoneDriver != null) _playerBoneDriver.StopPlayback();
-            if (_companionBoneDriver != null) _companionBoneDriver.StopPlayback();
+            if (_playerPoseOverlay != null) _playerPoseOverlay.StopLayer("carry_carrier", fadeOutSpeed: 8.0f);
+            if (_companionPoseOverlay != null) _companionPoseOverlay.StopLayer("carry_target", fadeOutSpeed: 8.0f);
 
             if (furniture != null)
             {

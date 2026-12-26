@@ -23,7 +23,7 @@ namespace LivingCompanions.Core
     {
         public const string PluginGuid = "com.lorifel007.livingcompanions";
         public const string PluginName = "Living Companions";
-        public const string PluginVersion = "0.2.3";
+        public const string PluginVersion = "0.2.4";
 
         public static LivingCompanionsPlugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
@@ -112,7 +112,15 @@ namespace LivingCompanions.Core
             BodyBlushBottomTexture = LoadTextureAsset(texturesFolder, "body_blush_bottom.png", isRequired: false);
             BodyBlushBothTexture = LoadTextureAsset(texturesFolder, "body_blush_both.png", isRequired: false);
 
-            PoseLoader.LoadAllCoverPoses(posesFolder);
+            // PoseLoader.LoadAllCoverPoses(posesFolder);
+            var coverNames = CompanionPoseOverlay.GetPoseNamesByPrefix("enf_cover-");
+            if (coverNames != null)
+            {
+                for (int i = 0; i < coverNames.Count; i++)
+                {
+                    CompanionPoseOverlay.LoadPose(coverNames[i]);
+                }
+            }
             EmotionVfxAssets.LoadAll(ModDirectory);
         }
 
