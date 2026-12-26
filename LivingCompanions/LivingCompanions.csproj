@@ -110,8 +110,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="CastleLife\CastleWanderTracker.cs" />
+    <Compile Include="CastleLife\CompanionPoseOverlay.cs" />
     <Compile Include="CastleLife\FollowManager.cs" />
     <Compile Include="CastleLife\SomaticGesturePlayer.cs" />
+    <Compile Include="Core\BoneMasks.cs" />
     <Compile Include="Core\LivingCompanionsPlugin.cs" />
     <Compile Include="Core\ModConfig.cs" />
     <Compile Include="Core\ClothingStateCache.cs" />
