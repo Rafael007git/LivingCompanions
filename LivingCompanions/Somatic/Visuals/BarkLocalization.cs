@@ -21,7 +21,7 @@ namespace LivingCompanions.Somatic.Visuals
 
             try
             {
-                string filePath = Path.Combine(pluginFolder, "CompanionSomatic", "Dialogue", "barks_en.json");
+                string filePath = Path.Combine(pluginFolder, "Dialogue", "barks_en.json");
                 if (!File.Exists(filePath))
                 {
                     LivingCompanionsPlugin.Log?.LogWarning($"[BarkLocalization] Файл реплик не найден: {filePath}. Всплывающие реплики отключены.");

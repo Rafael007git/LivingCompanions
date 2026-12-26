@@ -287,6 +287,7 @@ namespace LivingCompanions.Somatic.Emotions
                                       (Global.code.uiPose == null || !Global.code.uiPose.gameObject.activeInHierarchy);
 
             bool canPose = isNormalCastleMode &&
+                           !IsCarried &&
                            _customization.interactingObject == null &&
                            (_animator == null || (_animator.enabled && _animator.speed > 0.01f));
 

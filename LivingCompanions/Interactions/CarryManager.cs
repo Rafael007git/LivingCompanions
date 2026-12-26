@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
+using HarmonyLib;
 using LivingCompanions.Core;
 using LivingCompanions.Somatic.Emotions;
 using LivingCompanions.CastleLife;
@@ -22,7 +23,6 @@ namespace LivingCompanions.Interactions
         private CharacterController _companionCharCtrl;
         private Companion _nativeCompanionScript;
         private readonly List<Collider> _disabledColliders = new List<Collider>();
-        private readonly List<Behaviour> _disabledAiScripts = new List<Behaviour>();
         private bool _wasWanderTrackerEnabled;
 
         private struct SavedRigidbodyState
@@ -307,6 +307,28 @@ namespace LivingCompanions.Interactions
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 5. Next Update: Player={Player.code?.transform.position}");
             yield return new WaitForFixedUpdate();
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 6. Next FixedUpdate: Player={Player.code?.transform.position}");
+        }
+
+        [HarmonyPatch(typeof(ThirdPersonCharacter), nameof(ThirdPersonCharacter.Move))]
+        public static class PlayerWalkMovePatch
+        {
+            [HarmonyPrefix]
+            public static void Prefix(ThirdPersonCharacter __instance, ref Vector3 move, ref bool crouch, ref bool jump)
+            {
+                if (!CarryManager.IsCarrying || Player.code == null)
+                    return;
+
+                if (__instance.gameObject != Player.code.gameObject)
+                    return;
+
+                jump = false;
+                crouch = false;
+
+                if (move.sqrMagnitude > 0.25f)
+                {
+                    move = move.normalized * 0.5f;
+                }
+            }
         }
 
     }
