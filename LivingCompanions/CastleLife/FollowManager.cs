@@ -268,9 +268,13 @@ namespace LivingCompanions.CastleLife
             }
 
             // Здесь запускаем анимацию приветствия/книксена после прибытия
-            float holdTime = UnityEngine.Random.Range(0.5f, 1.5f);
+            // Единый коэффициент темпа (0 = быстрый лёгкий книксен, 1 = плавный глубокий реверанс)
+            float pace = UnityEngine.Random.value;
+            float blendSpeed = Mathf.Lerp(3f, 1.1f, pace);
+            float holdTime = Mathf.Lerp(0.5f, 0.9f, pace);
+
             var overlay = comp.GetComponent<CompanionPoseOverlay>() ?? comp.gameObject.AddComponent<CompanionPoseOverlay>();
-            overlay.PlayRandomGestureByPrefix("curtsy", "curtsy", BoneMasks.AllBody, priority: 25, holdDuration: holdTime);
+            overlay.PlayRandomGestureByPrefix("curtsy", "curtsy", BoneMasks.AllBody, priority: 25, holdDuration: holdTime, blendSpeed: blendSpeed);
 
             LivingCompanionsPlugin.Log?.LogInfo($"[FollowManager] {comp.name} arrived to the call of player.");
         }

@@ -129,19 +129,18 @@ namespace LivingCompanions.Interactions
             _disabledColliders.Clear();
             foreach (var col in companion.GetComponentsInChildren<Collider>(true))
             {
-                if (col.enabled)
+                if (col.enabled && !col.isTrigger)
                 {
                     col.enabled = false;
                     _disabledColliders.Add(col);
                 }
             }
 
-            // 2. Ставим на паузу AI/эмоции из CompanionEmotionsMod
+            // 2. Корректируем AI/эмоции из CompanionEmotionsMod
             ToggleCompanionEmotionsScripts(companion, false);
 
             // 3. Отключаем штатный Animator компаньонки и сразу ставим её на якорь
             _companionAnimator = companion.GetComponentInChildren<Animator>();
-            // if (_companionAnimator != null) _companionAnimator.enabled = false;
 
             companion.transform.position = _attachAnchor.TransformPoint(ModConfig.CarryLocalPosOffset.Value);
             companion.transform.rotation = _attachAnchor.rotation * Quaternion.Euler(ModConfig.CarryLocalRotOffset.Value);
