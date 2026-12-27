@@ -17,6 +17,11 @@ namespace LivingCompanions.Interactions
 
         private CharacterCustomization _carriedCompanion;
         private Transform _attachAnchor;
+        // Локальное смещение от chestUpper носителя до поверхности правого плеча (вправо, вверх, вперёд)
+        private static readonly Vector3 CarrierShoulderLocalOffset = new Vector3(0.15f, 0.11f, 0.00f);
+        // Локальное смещение от корня (стоп) переносимой компаньонки до точки опоры её тела на плече
+        private static readonly Vector3 CarriedBodyAnchorLocal = new Vector3(-0.05f, 1.09f, 0.02f);
+        private GameObject _debugSocketMarker;
 
         private Animator _companionAnimator;
         private NavMeshAgent _companionAgent;
@@ -43,12 +48,31 @@ namespace LivingCompanions.Interactions
 
         private void LateUpdate()
         {
-            // Синхронизируем мировую позицию и поворот напрямую от якоря (chestUpper), без SetParent!
             if (IsCarrying && _carriedCompanion != null && _attachAnchor != null)
             {
-                _carriedCompanion.transform.position = _attachAnchor.TransformPoint(ModConfig.CarryLocalPosOffset.Value);
-                _carriedCompanion.transform.rotation = _attachAnchor.rotation * Quaternion.Euler(ModConfig.CarryLocalRotOffset.Value);
+                UpdateCarriedTransform();
             }
+        }
+
+        private void UpdateCarriedTransform()
+        {
+            if (_carriedCompanion == null || _attachAnchor == null)
+                return;
+
+            Vector3 localShoulder = CarrierShoulderLocalOffset + ModConfig.CarryLocalPosOffset.Value;
+            if (_debugSocketMarker != null)
+            {
+                _debugSocketMarker.transform.localPosition = localShoulder;
+            }
+
+            Quaternion targetRot = _attachAnchor.rotation * Quaternion.Euler(ModConfig.CarryLocalRotOffset.Value);
+            Vector3 shoulderWorldPos = _attachAnchor.TransformPoint(localShoulder);
+
+            Vector3 targetScale = _carriedCompanion.transform.lossyScale;
+            Vector3 scaledAnchor = Vector3.Scale(CarriedBodyAnchorLocal, targetScale);
+
+            _carriedCompanion.transform.rotation = targetRot;
+            _carriedCompanion.transform.position = shoulderWorldPos - (targetRot * scaledAnchor);
         }
 
         private void ToggleCompanionEmotionsScripts(CharacterCustomization companion, bool state)
@@ -92,6 +116,16 @@ namespace LivingCompanions.Interactions
                 : playerRoot;
 
             _carriedCompanion = companion;
+
+            if (_debugSocketMarker != null) Destroy(_debugSocketMarker);
+            _debugSocketMarker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            _debugSocketMarker.name = "LC_ShoulderSocketMarker";
+            Destroy(_debugSocketMarker.GetComponent<Collider>());
+            _debugSocketMarker.transform.SetParent(_attachAnchor, false);
+            _debugSocketMarker.transform.localPosition = CarrierShoulderLocalOffset + ModConfig.CarryLocalPosOffset.Value;
+            _debugSocketMarker.transform.localScale = Vector3.one * 0.06f;
+            var renderer = _debugSocketMarker.GetComponent<Renderer>();
+            if (renderer != null) renderer.material.color = Color.red;
 
             // 1. Отключаем навигацию и контроллер столкновений компаньонки
             _companionAgent = companion.GetComponent<NavMeshAgent>();
@@ -142,8 +176,7 @@ namespace LivingCompanions.Interactions
             // 3. Отключаем штатный Animator компаньонки и сразу ставим её на якорь
             _companionAnimator = companion.GetComponentInChildren<Animator>();
 
-            companion.transform.position = _attachAnchor.TransformPoint(ModConfig.CarryLocalPosOffset.Value);
-            companion.transform.rotation = _attachAnchor.rotation * Quaternion.Euler(ModConfig.CarryLocalRotOffset.Value);
+            UpdateCarriedTransform();
 
             // 4. Запускаем позу/анимацию "меня несут" на компаньонке
             var carriedPose = CompanionPoseOverlay.LoadPose("Carried_Default");
@@ -247,6 +280,11 @@ namespace LivingCompanions.Interactions
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 4. After EmotionsScripts: Player={p?.position}");
 
             _carriedCompanion = null;
+            if (_debugSocketMarker != null)
+            {
+                Destroy(_debugSocketMarker);
+                _debugSocketMarker = null;
+            }
             _attachAnchor = null;
             _nativeCompanionScript = null;
 

@@ -83,7 +83,7 @@ namespace LivingCompanions.Core
 				"Hotkey to open the companion interaction menu or put down a carried companion.");
 			GrabDistance = config.Bind("Controls", "GrabDistance", 2.0f,
 				"Maximum interaction distance (within arm's reach) to target a companion.");
-			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(0.20f, -1.00f, -0.02f),
+			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(0.00f, 0.00f, 0.02f),
 				"Local position offset of the carried companion relative to the carrier's chestUpper bone.");
 			CarryLocalRotOffset = config.Bind("CarryOffsets", "LocalRotationOffset", new Vector3(0.00f, 0.00f, -1.00f),
 				"Local rotation offset of the carried companion relative to the carrier's chestUpper bone (in degrees).");
