@@ -2,6 +2,8 @@
 using UnityEngine;
 using UnityEngine.AI;
 using HarmonyLib;
+using System.IO;
+using FurnitureAnimationsMod;
 using LivingCompanions.Core;
 using LivingCompanions.Somatic.Emotions;
 using LivingCompanions.CastleLife;
@@ -178,38 +180,71 @@ namespace LivingCompanions.Interactions
 
             UpdateCarriedTransform();
 
-            // 4. Запускаем позу/анимацию "меня несут" на компаньонке
-            var carriedPose = CompanionPoseOverlay.LoadPose("Carried_Default");
-            if (carriedPose != null)
+            // Гарантируем, что кинематический трекинг LoveKinematic АКТИВЕН во время переноски
+            CharacterCustomization playerCc = playerRoot.GetComponent<CharacterCustomization>();
+            if (playerCc != null) FurnitureAnimAPI.SetKinematicTracking(playerCc, true);
+            FurnitureAnimAPI.SetKinematicTracking(companion, true);
+
+            // 4. Запускаем позу/анимацию "меня несут" на компаньонке (приоритет у .json клипа из Animation Studio)
+            string carriedJsonPath = FindJsonPosePath("carried_ots-01");
+            if (!string.IsNullOrEmpty(carriedJsonPath))
             {
-                _companionPoseOverlay = companion.gameObject.GetComponent<CompanionPoseOverlay>()
-                                        ?? companion.gameObject.AddComponent<CompanionPoseOverlay>();
-                _companionPoseOverlay.SetPoseLayer(
-                    "carry_target",
-                    carriedPose,
+                FurnitureAnimAPI.PlayStandaloneJsonFile(
+                    companion,
+                    carriedJsonPath,
                     BoneMasks.AllBody,
-                    priority: 30,
-                    targetWeight: 1.0f,
-                    blendSpeed: 8.0f,
-                    applyHipPosition: true
+                    ignoreRootTransform: true,
+                    keepNativeAnimatorAlive: true
                 );
+            }
+            else
+            {
+                var carriedPose = CompanionPoseOverlay.LoadPose("Carried_Default");
+                if (carriedPose != null)
+                {
+                    _companionPoseOverlay = companion.gameObject.GetComponent<CompanionPoseOverlay>()
+                                            ?? companion.gameObject.AddComponent<CompanionPoseOverlay>();
+                    _companionPoseOverlay.SetPoseLayer(
+                        "carry_target",
+                        carriedPose,
+                        BoneMasks.AllBody,
+                        priority: 30,
+                        targetWeight: 1.0f,
+                        blendSpeed: 8.0f,
+                        applyHipPosition: true
+                    );
+                }
             }
 
             // 5. Запускаем позу/анимацию переноски на игроке (ТОЛЬКО верхняя часть тела)
-            var carrierPose = CompanionPoseOverlay.LoadPose("Carrier_Default");
-            if (carrierPose != null)
+            string carrierJsonPath = FindJsonPosePath("carrier_ots-01");
+            if (!string.IsNullOrEmpty(carrierJsonPath) && playerCc != null)
             {
-                _playerPoseOverlay = playerRoot.gameObject.GetComponent<CompanionPoseOverlay>()
-                                     ?? playerRoot.gameObject.AddComponent<CompanionPoseOverlay>();
-                _playerPoseOverlay.SetPoseLayer(
-                    "carry_carrier",
-                    carrierPose,
-                    BoneMasks.UpperBody,
-                    priority: 30,
-                    targetWeight: 1.0f,
-                    blendSpeed: 8.0f,
-                    applyHipPosition: false
+                FurnitureAnimAPI.PlayStandaloneJsonFile(
+                    playerCc,
+                    carrierJsonPath,
+                    BoneMasks.CarrierUpperBody,
+                    ignoreRootTransform: true,
+                    keepNativeAnimatorAlive: true
                 );
+            }
+            else
+            {
+                var carrierPose = CompanionPoseOverlay.LoadPose("Carrier_Default");
+                if (carrierPose != null)
+                {
+                    _playerPoseOverlay = playerRoot.gameObject.GetComponent<CompanionPoseOverlay>()
+                                         ?? playerRoot.gameObject.AddComponent<CompanionPoseOverlay>();
+                    _playerPoseOverlay.SetPoseLayer(
+                        "carry_carrier",
+                        carrierPose,
+                        BoneMasks.CarrierUpperBody,
+                        priority: 30,
+                        targetWeight: 1.0f,
+                        blendSpeed: 8.0f,
+                        applyHipPosition: false
+                    );
+                }
             }
 
             LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Игрок взял на руки компаньонку: {companion.name} в точке {playerRoot.position}");
@@ -231,6 +266,10 @@ namespace LivingCompanions.Interactions
                 dropPos = p.position + p.forward * 1.1f + Vector3.up * 0.1f;
                 dropRot = Quaternion.LookRotation(-p.forward);
             }
+
+            CharacterCustomization playerCc = p != null ? p.GetComponent<CharacterCustomization>() : null;
+            if (playerCc != null) FurnitureAnimAPI.StopStandaloneJsonFile(playerCc);
+            if (_carriedCompanion != null) FurnitureAnimAPI.StopStandaloneJsonFile(_carriedCompanion);
 
             if (_playerPoseOverlay != null) _playerPoseOverlay.StopLayer("carry_carrier", fadeOutSpeed: 8.0f);
             if (_companionPoseOverlay != null) _companionPoseOverlay.StopLayer("carry_target", fadeOutSpeed: 8.0f);
@@ -360,6 +399,18 @@ namespace LivingCompanions.Interactions
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 5. Next Update: Player={Player.code?.transform.position}");
             yield return new WaitForFixedUpdate();
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 6. Next FixedUpdate: Player={Player.code?.transform.position}");
+        }
+
+        private static string FindJsonPosePath(string poseBaseName)
+        {
+            string posesRoot = Path.Combine(LivingCompanionsPlugin.ModDirectory, "poses");
+            if (!Directory.Exists(posesRoot)) return null;
+
+            string direct = Path.Combine(posesRoot, poseBaseName + ".json");
+            if (File.Exists(direct)) return direct;
+
+            string[] found = Directory.GetFiles(posesRoot, poseBaseName + ".json", SearchOption.AllDirectories);
+            return found.Length > 0 ? found[0] : null;
         }
 
         [HarmonyPatch(typeof(ThirdPersonCharacter), nameof(ThirdPersonCharacter.Move))]
