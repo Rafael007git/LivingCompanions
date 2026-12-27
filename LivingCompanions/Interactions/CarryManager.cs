@@ -10,7 +10,7 @@ using LivingCompanions.CastleLife;
 
 namespace LivingCompanions.Interactions
 {
-    [DefaultExecutionOrder(20000)]
+    [DefaultExecutionOrder(15000)]
     public class CarryManager : MonoBehaviour
     {
         public static CarryManager Instance { get; private set; }
