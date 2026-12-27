@@ -1,6 +1,6 @@
-﻿using LivingCompanions.Core;
+﻿using FurnitureAnimationsMod;
+using LivingCompanions.Core;
 using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -57,6 +57,34 @@ namespace LivingCompanions.CastleLife
 
         private Dictionary<string, Transform> _boneMap;
         private readonly List<PoseLayerState> _layers = new List<PoseLayerState>();
+        private CharacterCustomization _ownerCc;
+        private bool _isKinematicTrackingActive;
+
+        private void SyncKinematicTrackingState()
+        {
+            bool shouldTrack = _layers.Count > 0;
+            if (shouldTrack == _isKinematicTrackingActive) return;
+
+            if (_ownerCc == null)
+            {
+                _ownerCc = GetComponent<CharacterCustomization>();
+            }
+
+            if (_ownerCc != null)
+            {
+                FurnitureAnimAPI.SetKinematicTracking(_ownerCc, shouldTrack);
+                _isKinematicTrackingActive = shouldTrack;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_isKinematicTrackingActive && _ownerCc != null)
+            {
+                FurnitureAnimAPI.SetKinematicTracking(_ownerCc, false);
+                _isKinematicTrackingActive = false;
+            }
+        }
 
         public bool HasActiveLayers => _layers.Count > 0;
 
@@ -133,6 +161,7 @@ namespace LivingCompanions.CastleLife
                 };
                 _layers.Add(layer);
                 SortLayers();
+                SyncKinematicTrackingState();
             }
             else
             {
@@ -209,6 +238,7 @@ namespace LivingCompanions.CastleLife
             if (immediate)
             {
                 _layers.Remove(layer);
+                SyncKinematicTrackingState();
                 return;
             }
 
@@ -261,6 +291,7 @@ namespace LivingCompanions.CastleLife
                 if (layer.IsStopping && layer.CurrentWeight <= 0.001f)
                 {
                     _layers.RemoveAt(i);
+                    SyncKinematicTrackingState();
                     continue;
                 }
 
