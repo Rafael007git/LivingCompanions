@@ -15,6 +15,7 @@ namespace LivingCompanions.Interactions
         private readonly List<GameObject> _nativeCombatButtons = new List<GameObject>();
         private readonly List<GameObject> _castleRoleplayButtons = new List<GameObject>();
         private bool _panelCommandsInitialized;
+        private GameObject _cachedPanelCommands;
 
         private CharacterCustomization _targetCompanion;
 
@@ -80,13 +81,17 @@ namespace LivingCompanions.Interactions
 
         public void OnCombatCommandMenuOpened()
         {
-            if (!_panelCommandsInitialized) return;
+            if (!_panelCommandsInitialized || _cachedPanelCommands == null) return;
             SetCastleMode(false);
         }
 
         private void EnsurePanelCommandsBuilt(GameObject panelCommands)
         {
-            if (_panelCommandsInitialized) return;
+            if (_panelCommandsInitialized && _cachedPanelCommands == panelCommands && _carryBtnTrans != null)
+                return;
+
+            _panelCommandsInitialized = false;
+            _cachedPanelCommands = panelCommands;
 
             _nativeCombatButtons.Clear();
             Transform templateBtn = null;

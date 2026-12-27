@@ -23,7 +23,7 @@ namespace LivingCompanions.Core
     {
         public const string PluginGuid = "com.lorifel007.livingcompanions";
         public const string PluginName = "Living Companions";
-        public const string PluginVersion = "0.3.0";
+        public const string PluginVersion = "0.3.1";
 
         public static LivingCompanionsPlugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
@@ -83,6 +83,7 @@ namespace LivingCompanions.Core
                 gameObject.AddComponent<FloatingBarkManager>();
                 gameObject.AddComponent<RoleplayMenuUI>();
                 gameObject.AddComponent<CarryManager>();
+                gameObject.AddComponent<LateBreastPhysicsRunner>();
 
                 SceneManager.sceneLoaded += OnSceneLoaded;
 
@@ -155,8 +156,6 @@ namespace LivingCompanions.Core
 
         private void Update()
         {
-            BreastPhysicsModule.UpdatePerFrame();
-
             if (Input.GetKeyDown(ModConfig.ToggleDebugKey.Value))
             {
                 ModConfig.ShowDebugOverlay.Value = !ModConfig.ShowDebugOverlay.Value;
@@ -164,6 +163,15 @@ namespace LivingCompanions.Core
             }
 
             FollowManager.UpdatePlayerEntry();
+        }
+
+        [DefaultExecutionOrder(20000)]
+        public class LateBreastPhysicsRunner : MonoBehaviour
+        {
+            private void LateUpdate()
+            {
+                BreastPhysicsModule.UpdatePerFrame();
+            }
         }
 
         private void OnDestroy()
