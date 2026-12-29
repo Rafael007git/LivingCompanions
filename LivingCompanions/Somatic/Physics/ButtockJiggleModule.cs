@@ -95,6 +95,44 @@ namespace LivingCompanions.Somatic.Physics
                 if (!EnableButtockSlapJiggle || target == null || intensity <= 0.01f) return;
                 if (targetZone != "Pelvis" && targetZone != "Thighs") return;
 
+                // 1. Приоритетная ветка: Curvaceous API (работает и в одежде, учитывает настройки F2)
+                if (CurvaceousBridge.IsAvailable(target))
+                {
+                    int cheek = exactSubZone == "Pelvis"
+                        ? -1
+                        : (exactSubZone == "LeftPelvis" || exactSubZone == "LeftThigh" ? 0 : 1);
+
+                    float scale = ModConfig.CurvaceousSlapStrengthScale != null
+                        ? ModConfig.CurvaceousSlapStrengthScale.Value
+                        : 1.15f;
+
+                    float strength = intensity * scale;
+                    if (targetZone == "Thighs")
+                    {
+                        strength *= 0.55f;
+                    }
+
+                    Vector3 slapDir = impactVelocity.sqrMagnitude > 0.001f
+                        ? impactVelocity
+                        : target.transform.forward;
+
+                    if (CurvaceousBridge.Slap(target, cheek, strength, slapDir))
+                    {
+                        LivingCompanionsPlugin.Log?.LogInfo(
+                            $"[ButtockJiggle -> Curvaceous] Slap delegated to {target.characterName} " +
+                            $"(cheek={cheek}, strength={strength:F2}, zone={exactSubZone})"
+                        );
+                        return;
+                    }
+                    else
+                    {
+                        LivingCompanionsPlugin.Log?.LogWarning(
+                            $"[ButtockJiggle -> Curvaceous] BumSlap returned false ({CurvaceousBridge.GetLastError()}), falling back to built-in shapes."
+                        );
+                    }
+                }
+
+                // 2. Автономный фоллбэк: встроенная пружина на процедурных блендшейпах
                 if (!ClothingStateCache.AreButtocksExposed(target))
                 {
                     LivingCompanionsPlugin.Log?.LogInfo($"[ButtockJiggle][Skip] Buttocks covered for {target.characterName}");

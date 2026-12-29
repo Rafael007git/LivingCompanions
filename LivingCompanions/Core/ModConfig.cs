@@ -33,9 +33,10 @@ namespace LivingCompanions.Core
 		public static ConfigEntry<float> MaxBodyBlushAlpha;
 		public static ConfigEntry<float> BodyBlushRiseDuration;
 		public static ConfigEntry<float> BodyBlushCooldownDuration;
+        public static ConfigEntry<float> CurvaceousSlapStrengthScale;
 
-		// === VFX (Сердечки) ===
-		public static ConfigEntry<bool> EnableHeartVfx;
+        // === VFX (Сердечки) ===
+        public static ConfigEntry<bool> EnableHeartVfx;
 		public static ConfigEntry<float> HeartVfxMinArousal;
 		public static ConfigEntry<float> HeartVfxPeakArousal;
 		public static ConfigEntry<float> HeartVfxAmbientMinRate;
@@ -129,9 +130,11 @@ namespace LivingCompanions.Core
 				"Time in seconds for skin redness to bloom after an impact.");
 			BodyBlushCooldownDuration = config.Bind("Visual Settings", "Body Blush Cooldown Seconds", 800.0f,
 				"Time in seconds for body redness to completely fade away.");
+            CurvaceousSlapStrengthScale = config.Bind("Buttock Physics", "Curvaceous Slap Strength Scale", 1.15f,
+				"Strength multiplier passed to Curvaceous API on glute slaps (1.0 = ~3 cm displacement at full intensity, max 3.0).");
 
-			// Hearts VFX
-			EnableHeartVfx = config.Bind("Visual Settings", "Enable Arousal Hearts VFX", true,
+            // Hearts VFX
+            EnableHeartVfx = config.Bind("Visual Settings", "Enable Arousal Hearts VFX", true,
 				"Spawn floating heart particles above characters when their arousal increases.");
 			HeartVfxMinArousal = config.Bind("Visual Settings", "Hearts VFX Min Arousal", 25f,
 				"Minimum Arousal level (0-100) required for background (ambient) floating hearts.");

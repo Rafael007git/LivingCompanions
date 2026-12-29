@@ -129,6 +129,7 @@
     <Compile Include="Somatic\Physics\BreastGravityAddon.cs" />
     <Compile Include="Somatic\Physics\BreastPhysicsModule.cs" />
     <Compile Include="Somatic\Physics\ButtockJiggleModule.cs" />
+    <Compile Include="Somatic\Physics\CurvaceousBridge.cs" />
     <Compile Include="Somatic\Physics\LoveInteractionInterpreter.cs" />
     <Compile Include="Somatic\Visuals\BarkLocalization.cs" />
     <Compile Include="Somatic\Visuals\EmotionAudioController.cs" />
