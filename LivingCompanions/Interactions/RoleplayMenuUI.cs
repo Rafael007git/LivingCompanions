@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using HarmonyLib;
+using FurnitureAnimations;
 using LivingCompanions.CastleLife;
 using LivingCompanions.Core;
 using UnityEngine;
@@ -396,7 +397,7 @@ namespace LivingCompanions.Interactions
                     continue;
 
                 CharacterCustomization cc = comp.GetComponent<CharacterCustomization>();
-                if (cc == null)
+                if (cc == null || cc.interactingObject != null || LoveKinematicBridge.IsFurnitureLocked(cc))
                     continue;
 
                 Vector3 targetPos = cc.transform.position + Vector3.up * 1.2f;

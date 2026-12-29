@@ -61,6 +61,7 @@ LivingCompanions/Somatic/Emotions/FaceExpressions.cs
 LivingCompanions/Somatic/Physics/BreastGravityAddon.cs
 LivingCompanions/Somatic/Physics/BreastPhysicsModule.cs
 LivingCompanions/Somatic/Physics/ButtockJiggleModule.cs
+LivingCompanions/Somatic/Physics/CurvaceousBridge.cs
 LivingCompanions/Somatic/Physics/LoveInteractionInterpreter.cs
 LivingCompanions/Somatic/Visuals/BarkLocalization.cs
 LivingCompanions/Somatic/Visuals/EmotionAudioController.cs
@@ -394,6 +395,110 @@ namespace LivingCompanions.Patches
         {
             if (ModConfig.EnableCastleLifeFix != null && !ModConfig.EnableCastleLifeFix.Value) return true;
             return false;
+        }
+    }
+}
+</file>
+
+<file path="LivingCompanions/Somatic/Physics/CurvaceousBridge.cs">
+using System;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Bootstrap;
+using UnityEngine;
+using LivingCompanions.Core;
+
+namespace LivingCompanions.Somatic.Physics
+{
+    public static class CurvaceousBridge
+    {
+        private static MethodInfo _slapMethod;
+        private static MethodInfo _slapAtMethod;
+        private static MethodInfo _hasPhysicsMethod;
+        private static PropertyInfo _lastErrorProp;
+        private static bool _lookupAttempted;
+
+        private static void EnsureLookedUp()
+        {
+            if (_lookupAttempted) return;
+            _lookupAttempted = true;
+
+            try
+            {
+                if (!Chainloader.PluginInfos.TryGetValue("curvilinea.curvaceous", out PluginInfo info) || info?.Instance == null)
+                    return;
+
+                Type apiType = info.Instance.GetType().Assembly.GetType("CurvaceousApi");
+                if (apiType == null)
+                {
+                    LivingCompanionsPlugin.Log?.LogInfo("[CurvaceousBridge] Curvaceous found, but CurvaceousApi is missing (older version). Using built-in jiggle.");
+                    return;
+                }
+
+                _slapMethod = apiType.GetMethod("BumSlap", BindingFlags.Public | BindingFlags.Static);
+                _slapAtMethod = apiType.GetMethod("BumSlapAt", BindingFlags.Public | BindingFlags.Static);
+                _hasPhysicsMethod = apiType.GetMethod("HasBumPhysics", BindingFlags.Public | BindingFlags.Static);
+                _lastErrorProp = apiType.GetProperty("LastError", BindingFlags.Public | BindingFlags.Static);
+
+                if (_slapMethod != null && _hasPhysicsMethod != null)
+                {
+                    LivingCompanionsPlugin.Log?.LogInfo("[CurvaceousBridge] Linked to CurvaceousApi v1.");
+                }
+            }
+            catch (Exception ex)
+            {
+                LivingCompanionsPlugin.Log?.LogWarning($"[CurvaceousBridge] Reflection lookup failed: {ex.Message}");
+            }
+        }
+
+        public static bool IsAvailable(Component character)
+        {
+            if (character == null) return false;
+            EnsureLookedUp();
+            if (_hasPhysicsMethod == null) return false;
+
+            try
+            {
+                return (bool)_hasPhysicsMethod.Invoke(null, new object[] { character });
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// cheek: 0 = left glute, 1 = right glute, -1 = both
+        /// strength: 1.0 = hard slap (~3 cm), max 3.0
+        /// </summary>
+        public static bool Slap(Component character, int cheek, float strength, Vector3 direction)
+        {
+            if (character == null) return false;
+            EnsureLookedUp();
+            if (_slapMethod == null) return false;
+
+            try
+            {
+                float clampedStrength = Mathf.Clamp(strength, 0.05f, 3.0f);
+                return (bool)_slapMethod.Invoke(null, new object[] { character, cheek, clampedStrength, direction });
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static string GetLastError()
+        {
+            if (_lastErrorProp == null) return string.Empty;
+            try
+            {
+                return _lastErrorProp.GetValue(null, null) as string ?? string.Empty;
+            }
+            catch
+            {
+                return string.Empty;
+            }
         }
     }
 }
@@ -1051,215 +1156,6 @@ namespace LivingCompanions.CastleLife
             FollowManager.RemoveCompanion(_companion);
         }
     }
-}
-</file>
-
-<file path="LivingCompanions/Core/ModConfig.cs">
-using BepInEx.Configuration;
-using UnityEngine;
-
-namespace LivingCompanions.Core
-{
-	public static class ModConfig
-	{
-		// === Управление и переноска (из CompanionRoleplay) ===
-		public static ConfigEntry<KeyCode> InteractionKey;
-		public static ConfigEntry<float> GrabDistance;
-		public static ConfigEntry<Vector3> CarryLocalPosOffset;
-		public static ConfigEntry<Vector3> CarryLocalRotOffset;
-
-		// === Общие настройки и баланс эмоций ===
-		public static ConfigEntry<bool> IncludePlayerCharacter;
-		public static ConfigEntry<bool> ShowDebugOverlay;
-		public static ConfigEntry<KeyCode> ToggleDebugKey;
-		public static ConfigEntry<float> BaseGainSpeed;
-		public static ConfigEntry<float> BaseDecaySpeed;
-		public static ConfigEntry<bool> EnableCastleLifeFix;
-		public static ConfigEntry<float> MinRoutineInterval;
-		public static ConfigEntry<float> MaxRoutineInterval;
-
-		// === Визуал лица и пота ===
-		public static ConfigEntry<Color> BlushColorConfig;
-		public static ConfigEntry<float> MaxBlushAlpha;
-		public static ConfigEntry<float> SweatGlossBoost;
-		public static ConfigEntry<float> MinPeakSweatGloss;
-
-		// === Покраснение тела от шлепков (Body Blush) ===
-		public static ConfigEntry<bool> EnableBodyBlush;
-		public static ConfigEntry<Color> BodyBlushColor;
-		public static ConfigEntry<float> MaxBodyBlushAlpha;
-		public static ConfigEntry<float> BodyBlushRiseDuration;
-		public static ConfigEntry<float> BodyBlushCooldownDuration;
-
-		// === VFX (Сердечки) ===
-		public static ConfigEntry<bool> EnableHeartVfx;
-		public static ConfigEntry<float> HeartVfxMinArousal;
-		public static ConfigEntry<float> HeartVfxPeakArousal;
-		public static ConfigEntry<float> HeartVfxAmbientMinRate;
-		public static ConfigEntry<float> HeartVfxAmbientMaxRate;
-		public static ConfigEntry<float> HeartVfxPeakRate;
-		public static ConfigEntry<float> HeartVfxDecayVelocityThreshold;
-		public static ConfigEntry<float> HeartVfxSurgeVelocityThreshold;
-		public static ConfigEntry<Color> HeartVfxSurgeTint;
-		public static ConfigEntry<Color> HeartVfxPeakTint;
-
-		// === Аудио (Дыхание и стоны от Arousal) ===
-		public static ConfigEntry<bool> EnableArousalMoans;
-
-		// === Физика груди (DuckType.Jiggle) ===
-		public static ConfigEntry<bool> EnableBreastPhysics;
-		public static ConfigEntry<int> BreastUpdateMode;
-		public static ConfigEntry<float> BreastCaressCoupling;
-		public static ConfigEntry<float> BreastImpactCoupling;
-
-		// === Гравитация груди и Morph74 ===
-		public static ConfigEntry<bool> EnableGravityAddon;
-		public static ConfigEntry<bool> DisableVanillaJiggle;
-		public static ConfigEntry<float> GravityStrength;
-		public static ConfigEntry<float> InertiaStrength;
-		public static ConfigEntry<float> VerticalStiffness;
-		public static ConfigEntry<float> VerticalDamping;
-		public static ConfigEntry<float> MaxAngleDown;
-		public static ConfigEntry<float> MaxAngleUp;
-		public static ConfigEntry<float> MaxAngleSide;
-		public static ConfigEntry<bool> CompensateStandingPose;
-
-		public static ConfigEntry<bool> EnableMorph74;
-		public static ConfigEntry<float> Morph74Sensitivity;
-		public static ConfigEntry<float> Morph74MaxDelta;
-		public static ConfigEntry<bool> OnlyWhenTopless;
-
-		// === Фильтры одежды (Clothing State) ===
-		public static ConfigEntry<string> OpenChestOutfitsList;
-		public static ConfigEntry<string> ButtocksCoveringOutfitsList;
-
-		public static void Initialize(ConfigFile config)
-		{
-			// Controls & Carry
-			InteractionKey = config.Bind("Controls", "InteractionKey", KeyCode.G,
-				"Hotkey to open the companion interaction menu or put down a carried companion.");
-			GrabDistance = config.Bind("Controls", "GrabDistance", 2.0f,
-				"Maximum interaction distance (within arm's reach) to target a companion.");
-			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(0.00f, 0.00f, 0.02f),
-				"Local position offset of the carried companion relative to the carrier's chestUpper bone.");
-			CarryLocalRotOffset = config.Bind("CarryOffsets", "LocalRotationOffset", new Vector3(0.00f, 0.00f, -1.00f),
-				"Local rotation offset of the carried companion relative to the carrier's chestUpper bone (in degrees).");
-
-			// General & Castle AI
-			IncludePlayerCharacter = config.Bind("General Settings", "Include Player Character", true,
-				"True: enable emotional reactions and ENF poses for the main player character. False: companions only.");
-			EnableCastleLifeFix = config.Bind("General Settings", "Enable Castle Life Fix", true,
-				"Fixes companion animation freeze after Free Pose Mode and restores autonomous castle behavior.");
-			ShowDebugOverlay = config.Bind("Debug Settings", "Show Debug Overlay", false,
-				"Show the diagnostic emotion overlay above companions.");
-			ToggleDebugKey = config.Bind("Debug Settings", "Toggle Overlay Key", KeyCode.F8,
-				"Key to toggle the debug overlay on/off.");
-
-			BaseGainSpeed = config.Bind("Balance Settings", "Base Gain Speed", 25f,
-				"Base speed of embarrassment increase per second.");
-			BaseDecaySpeed = config.Bind("Balance Settings", "Base Decay Speed", 15f,
-				"Base speed of embarrassment decrease per second.");
-
-			MinRoutineInterval = config.Bind("Castle AI Settings", "Min Routine Interval", 60f,
-				"Minimum time in seconds before a companion changes her activity or furniture in the castle.");
-			MaxRoutineInterval = config.Bind("Castle AI Settings", "Max Routine Interval", 180f,
-				"Maximum time in seconds before a companion changes her activity or furniture in the castle.");
-
-			// Skin Visual Settings
-			BlushColorConfig = config.Bind("Visual Settings", "Blush Color", new Color(0.99f, 0.0f, 0.106f, 1.0f),
-				"Tint color for the dynamic cheek blush decal.");
-			MaxBlushAlpha = config.Bind("Visual Settings", "Max Blush Intensity", 0.99f,
-				"Maximum alpha transparency (0.0 to 1.0) of the blush decal at 100 Embarrassment.");
-			SweatGlossBoost = config.Bind("Visual Settings", "Sweat Gloss Boost", 0.30f,
-				"Additional skin smoothness added at 100% emotional stress.");
-			MinPeakSweatGloss = config.Bind("Visual Settings", "Min Peak Sweat Gloss", 0.12f,
-				"Minimum target skin smoothness at 100% stress.");
-
-			// Body Blush (Slap Marks & Flush)
-			EnableBodyBlush = config.Bind("Visual Settings", "Enable Body Blush", true,
-				"Enable gradual skin redness on chest/buttocks after physical impacts.");
-			BodyBlushColor = config.Bind("Visual Settings", "Body Blush Color", new Color(0.97f, 0.0f, 0.106f, 1.0f),
-				"Tint color for body slap redness.");
-			MaxBodyBlushAlpha = config.Bind("Visual Settings", "Max Body Blush Alpha", 0.99f,
-				"Maximum alpha transparency (0.0 to 1.0) of body redness at peak.");
-			BodyBlushRiseDuration = config.Bind("Visual Settings", "Body Blush Rise Seconds", 10f,
-				"Time in seconds for skin redness to bloom after an impact.");
-			BodyBlushCooldownDuration = config.Bind("Visual Settings", "Body Blush Cooldown Seconds", 800.0f,
-				"Time in seconds for body redness to completely fade away.");
-
-			// Hearts VFX
-			EnableHeartVfx = config.Bind("Visual Settings", "Enable Arousal Hearts VFX", true,
-				"Spawn floating heart particles above characters when their arousal increases.");
-			HeartVfxMinArousal = config.Bind("Visual Settings", "Hearts VFX Min Arousal", 25f,
-				"Minimum Arousal level (0-100) required for background (ambient) floating hearts.");
-			HeartVfxPeakArousal = config.Bind("Visual Settings", "Hearts VFX Peak Arousal", 92f,
-				"Arousal level (0-100) that triggers the peak/climax heart emission mode.");
-			HeartVfxAmbientMinRate = config.Bind("Visual Settings", "Hearts VFX Ambient Min Rate", 0.25f,
-				"Minimum background hearts per second right above the Min Arousal threshold.");
-			HeartVfxAmbientMaxRate = config.Bind("Visual Settings", "Hearts VFX Ambient Max Rate", 1.8f,
-				"Maximum background hearts per second just below Peak Arousal.");
-			HeartVfxPeakRate = config.Bind("Visual Settings", "Hearts VFX Peak Spawn Rate", 9.5f,
-				"Hearts per second spawned during Peak Arousal.");
-			HeartVfxDecayVelocityThreshold = config.Bind("Visual Settings", "Hearts VFX Decay Block Speed", 1.2f,
-				"Arousal drop speed (units/sec) above which even background hearts are suppressed.");
-			HeartVfxSurgeVelocityThreshold = config.Bind("Visual Settings", "Hearts VFX Surge Speed Threshold", 2.2f,
-				"Arousal gain speed (units/sec) that triggers a surge burst of hearts.");
-			HeartVfxSurgeTint = config.Bind("Visual Settings", "Hearts VFX Surge Tint", new Color(1.00f, 0.72f, 0.78f, 1.00f),
-				"Color multiplier applied to surge burst hearts.");
-			HeartVfxPeakTint = config.Bind("Visual Settings", "Hearts VFX Peak Tint", new Color(0.85f, 0.15f, 0.25f, 1.00f),
-				"Crimson color multiplier applied to hearts during Peak Arousal.");
-
-			// Audio Settings
-			EnableArousalMoans = config.Bind("Audio Settings", "Enable Arousal Breathing & Moans", false,
-				"Enable continuous breathing and soft moan audio clips driven by character Arousal (disabled by default).");
-			
-			// Breast Physics
-			EnableBreastPhysics = config.Bind("Breast Physics", "Enabled", true,
-				"Enable custom breast jiggle sliders and physics.");
-			BreastUpdateMode = config.Bind("Breast Physics", "Update Mode", 0,
-				"0 = Auto, 1 = Per Frame, 2 = Post Frame, 3 = On Physics Update");
-			BreastCaressCoupling = config.Bind("Breast Physics", "Caress Velocity Coupling", 0.35f,
-				"How strongly gentle caressing hands pull the breast Jiggle bone along (0.0 = off, 0.35 = soft, 0.8 = strong).");
-			BreastImpactCoupling = config.Bind("Breast Physics", "Impact Velocity Coupling", 1.15f,
-				"How strongly physical slaps/impacts transfer velocity to the breast Jiggle bone.");
-			
-			// Gravity Addon & Morph 74
-			EnableGravityAddon = config.Bind("GravityAddon", "EnableAddon", true,
-				"Enable custom breast gravity and linear inertia simulation.");
-			DisableVanillaJiggle = config.Bind("GravityAddon", "DisableVanillaJiggle", false,
-				"Disable built-in DuckType.Jiggle physics (for testing).");
-			GravityStrength = config.Bind("GravityAddon", "GravityStrength", 1.0f,
-				"Gravity strength multiplier (0 = off, 1 = normal).");
-			InertiaStrength = config.Bind("GravityAddon", "InertiaStrength", 0.0f,
-				"Linear inertia multiplier (0 = static gravity sag only, 1 = full dynamic bounce).");
-			VerticalStiffness = config.Bind("GravityAddon", "VerticalStiffness", 180.0f,
-				"Spring stiffness for vertical bounce.");
-			VerticalDamping = config.Bind("GravityAddon", "VerticalDamping", 10.0f,
-				"Damping factor for oscillation decay.");
-			MaxAngleDown = config.Bind("GravityAddon", "MaxAngleDown", 14.0f,
-				"Maximum downward/forward sag angle in degrees.");
-			MaxAngleUp = config.Bind("GravityAddon", "MaxAngleUp", 10.0f,
-				"Maximum upward bounce angle in degrees.");
-			MaxAngleSide = config.Bind("GravityAddon", "MaxAngleSide", 5.0f,
-				"Maximum lateral gravity shift angle in degrees.");
-			CompensateStandingPose = config.Bind("GravityAddon", "CompensateStandingPose", true,
-				"Subtract baseline standing gravity offset so the default pose remains unchanged.");
-			EnableMorph74 = config.Bind("Morph74Experiment", "EnableMorph74", true,
-				"Drive blendshape 74 (breast lift/compression) when breasts move upward.");
-			Morph74Sensitivity = config.Bind("Morph74Experiment", "Morph74Sensitivity", 4.0f,
-				"Blendshape weight sensitivity per degree of upward lift.");
-			Morph74MaxDelta = config.Bind("Morph74Experiment", "Morph74MaxDelta", 45.0f,
-				"Maximum additional blendshape weight added above the character's base value.");
-			OnlyWhenTopless = config.Bind("Morph74Experiment", "OnlyWhenTopless", true,
-				"Apply Morph74 only when the chest is uncovered to prevent clipping through clothing.");
-			
-			// Clothing Filters
-			OpenChestOutfitsList = config.Bind("Clothing Filters", "Open Chest Outfits", "Body Harness, Christmas Style Red Corset, Valentina Bra",
-				"Comma-separated item names in armor/bra slots that leave the chest uncovered.");
-			ButtocksCoveringOutfitsList = config.Bind("Clothing Filters", "Buttocks Covering Outfits", "",
-				"Comma-separated item names that cover or block buttocks jiggle on slap. Empty = buttocks exposed by default.");
-		}
-	}
 }
 </file>
 
@@ -2373,587 +2269,6 @@ namespace LivingCompanions.Somatic.Physics
             }
         }
     }
-}
-</file>
-
-<file path="LivingCompanions/Somatic/Physics/ButtockJiggleModule.cs">
-using System;
-using System.Collections.Generic;
-using FurnitureAnimations;
-using UnityEngine;
-using LivingCompanions.Core;
-
-namespace LivingCompanions.Somatic.Physics
-{
-    public static class ButtockJiggleModule
-    {
-        private const string ShapeLUpDown = "CS_Bum_L_UpDown";
-        private const string ShapeLSide = "CS_Bum_L_Side";
-        private const string ShapeRUpDown = "CS_Bum_R_UpDown";
-        private const string ShapeRSide = "CS_Bum_R_Side";
-
-        private const float MaxVerticalDisplacement = 5f;
-        private const float MaxBackDisplacement = 3f;
-        private const float MaxLateralDisplacement = 4f;
-
-        // Точные имена донорских блендшейпов ягодиц и бёдер в меше тела
-        public const string MorphGluteSize = "Genesis8Female__mine glute size";
-        public const string MorphHipSize = "Genesis8Female__mine hip size";
-
-        private class MeshShapeIndices
-        {
-            public SkinnedMeshRenderer Renderer;
-            public int LUpDown = -1;
-            public int LSide = -1;
-            public int RUpDown = -1;
-            public int RSide = -1;
-        }
-
-        private class ButtockOscillator
-        {
-            public CharacterCustomization Character;
-            public Transform Pelvis;
-            public List<MeshShapeIndices> Renderers = new List<MeshShapeIndices>();
-
-            // Состояние левой и правой ягодиц по двум осям (UpDown, Side)
-            public float LPosY, LVelY, LPosX, LVelX;
-            public float RPosY, RVelY, RPosX, RVelX;
-            public bool IsActive;
-
-            public float PeakWeightL;
-            public float PeakWeightR;
-            public bool LoggedReadback;
-        }
-
-        private static bool _initialized;
-        private static readonly Dictionary<int, ButtockOscillator> _oscillators = new Dictionary<int, ButtockOscillator>();
-        private static readonly List<int> _inactiveCleanup = new List<int>();
-
-        // Настройки пружины (можно позже вынести в SomaticConfig)
-        public static bool EnableButtockSlapJiggle = true;
-        public static float Stiffness = 190f;       // Жёсткость упругости (частота колебаний)
-        public static float Damping = 7.5f;        // Затухание (время успокоения ~0.55 сек)
-        public static float ImpulseScale = 900.0f;  // Амплитуда отклика на шлепок (в единицах веса 0..100)
-        public static float MaxWeight = 95f;        // Максимальный вес блендшейпа
-
-        public static void Initialize()
-        {
-            if (_initialized) return;
-            _initialized = true;
-
-            LoveKinematicBridge.OnDetailedImpactSample -= HandleDetailedImpact;
-            LoveKinematicBridge.OnDetailedImpactSample += HandleDetailedImpact;
-            LivingCompanionsPlugin.Log?.LogInfo("[ButtockJiggle] Subscribed to LoveKinematicBridge.OnDetailedImpactSample.");
-        }
-
-        public static void Shutdown()
-        {
-            LoveKinematicBridge.OnDetailedImpactSample -= HandleDetailedImpact;
-            foreach (var kvp in _oscillators)
-            {
-                if (kvp.Value != null)
-                {
-                    ResetWeights(kvp.Value);
-                }
-            }
-            _oscillators.Clear();
-            _initialized = false;
-        }
-
-        private static void HandleDetailedImpact(
-            CharacterCustomization source,
-            string sourceZone,
-            CharacterCustomization target,
-            string targetZone,
-            string exactSubZone,
-            float intensity,
-            Vector3 impactVelocity)
-        {
-            try
-            {
-                if (!EnableButtockSlapJiggle || target == null || intensity <= 0.01f) return;
-                if (targetZone != "Pelvis" && targetZone != "Thighs") return;
-
-                if (!ClothingStateCache.AreButtocksExposed(target))
-                {
-                    LivingCompanionsPlugin.Log?.LogInfo($"[ButtockJiggle][Skip] Buttocks covered for {target.characterName}");
-                    return;
-                }
-
-                var osc = GetOrCreateOscillator(target);
-                if (osc == null || osc.Renderers == null || osc.Renderers.Count == 0)
-                {
-                    LivingCompanionsPlugin.Log?.LogInfo(
-                        $"[ButtockJiggle][Skip] osc={(osc != null)}, renderers={(osc?.Renderers?.Count ?? 0)}, " +
-                        $"body={(target.body != null)}, mesh={(target.body != null && target.body.sharedMesh != null)}"
-                    );
-                    return;
-                }
-
-                bool isLeft = exactSubZone == "LeftPelvis" || exactSubZone == "LeftThigh";
-                if (exactSubZone == "Pelvis" && source != null)
-                {
-                    Vector3 localDelta = osc.Pelvis != null
-                        ? osc.Pelvis.InverseTransformPoint(source.transform.position)
-                        : Vector3.zero;
-                    isLeft = localDelta.x < 0f;
-                }
-
-                Transform refBone = osc.Pelvis != null ? osc.Pelvis : target.transform;
-                Vector3 dir = impactVelocity.sqrMagnitude > 0.001f ? impactVelocity.normalized : refBone.forward;
-
-                float upDot = Vector3.Dot(dir, refBone.up);
-                float rightDot = Vector3.Dot(dir, refBone.right);
-
-                float vY = (0.75f + Mathf.Clamp(upDot, -0.5f, 1.0f) * 0.6f) * intensity * ImpulseScale;
-                float outSign = isLeft ? -1f : 1f;
-                float vX = (outSign * 0.45f + Mathf.Clamp(rightDot, -1.0f, 1.0f) * 0.75f) * intensity * ImpulseScale;
-
-                if (targetZone == "Thighs")
-                {
-                    vY *= 0.55f;
-                    vX *= 0.55f;
-                }
-
-                if (isLeft)
-                {
-                    osc.LVelY += vY;
-                    osc.LVelX += vX;
-                    osc.RVelY += vY * 0.15f;
-                }
-                else
-                {
-                    osc.RVelY += vY;
-                    osc.RVelX += vX;
-                    osc.LVelY += vY * 0.15f;
-                }
-
-                osc.IsActive = true;
-
-                LivingCompanionsPlugin.Log?.LogInfo(
-                    $"[ButtockJiggle] Impulse applied to {target.characterName} ({(isLeft ? "Left" : "Right")}): " +
-                    $"intensity={intensity:F2}, vY={vY:F1}, vX={vX:F1}"
-                );
-            }
-            catch (Exception ex)
-            {
-                LivingCompanionsPlugin.Log?.LogError($"[ButtockJiggle] Exception in HandleDetailedImpact: {ex}");
-            }
-        }
-
-        public static void UpdateAll(float dt)
-        {
-            if (_oscillators.Count == 0) return;
-
-            float clampedDt = Mathf.Clamp(dt, 0.001f, 0.05f);
-            const int subSteps = 3;
-            float subDt = clampedDt / subSteps;
-
-            _inactiveCleanup.Clear();
-
-            foreach (var kvp in _oscillators)
-            {
-                var osc = kvp.Value;
-                if (osc == null || osc.Character == null || osc.Renderers == null || osc.Renderers.Count == 0)
-                {
-                    _inactiveCleanup.Add(kvp.Key);
-                    continue;
-                }
-
-                if (!osc.IsActive) continue;
-
-                // Если во время колебаний персонаж оделся — плавно гасим вес в 0
-                if (!ClothingStateCache.AreButtocksExposed(osc.Character))
-                {
-                    ResetWeights(osc);
-                    osc.IsActive = false;
-                    continue;
-                }
-
-                for (int s = 0; s < subSteps; s++)
-                {
-                    StepSpring(ref osc.LPosY, ref osc.LVelY, subDt);
-                    StepSpring(ref osc.LPosX, ref osc.LVelX, subDt);
-                    StepSpring(ref osc.RPosY, ref osc.RVelY, subDt);
-                    StepSpring(ref osc.RPosX, ref osc.RVelX, subDt);
-                }
-
-                ApplyWeights(osc);
-
-                float curL = Mathf.Max(Mathf.Abs(osc.LPosY), Mathf.Abs(osc.LPosX));
-                float curR = Mathf.Max(Mathf.Abs(osc.RPosY), Mathf.Abs(osc.RPosX));
-                if (curL > osc.PeakWeightL) osc.PeakWeightL = curL;
-                if (curR > osc.PeakWeightR) osc.PeakWeightR = curR;
-
-                float totalEnergy =
-                    Mathf.Abs(osc.LPosY) + Mathf.Abs(osc.LVelY) * 0.05f +
-                    Mathf.Abs(osc.LPosX) + Mathf.Abs(osc.LVelX) * 0.05f +
-                    Mathf.Abs(osc.RPosY) + Mathf.Abs(osc.RVelY) * 0.05f +
-                    Mathf.Abs(osc.RPosX) + Mathf.Abs(osc.RVelX) * 0.05f;
-
-                if (totalEnergy < 0.02f)
-                {
-                    float peakCmL = (Mathf.Min(osc.PeakWeightL, MaxWeight) / 100f) * MaxVerticalDisplacement * 100f;
-                    float peakCmR = (Mathf.Min(osc.PeakWeightR, MaxWeight) / 100f) * MaxVerticalDisplacement * 100f;
-                    LivingCompanionsPlugin.Log?.LogInfo(
-                        $"[ButtockJiggle] Wave finished on {osc.Character.characterName}: " +
-                        $"PeakL={osc.PeakWeightL:F1}% (~{peakCmL:F2} cm), PeakR={osc.PeakWeightR:F1}% (~{peakCmR:F2} cm)"
-                    );
-                    osc.PeakWeightL = 0f;
-                    osc.PeakWeightR = 0f;
-                    osc.LoggedReadback = false;
-
-                    ResetWeights(osc);
-                    osc.IsActive = false;
-                }
-            }
-
-            for (int i = 0; i < _inactiveCleanup.Count; i++)
-                _oscillators.Remove(_inactiveCleanup[i]);
-        }
-
-        private static void StepSpring(ref float pos, ref float vel, float dt)
-        {
-            float force = -Stiffness * pos - Damping * vel;
-            vel += force * dt;
-            pos += vel * dt;
-        }
-
-        private static void ApplyWeights(ButtockOscillator osc)
-        {
-            float wLUp = Mathf.Clamp(osc.LPosY, 0f, MaxWeight);
-            float wLSide = Mathf.Clamp(osc.LPosX, 0f, MaxWeight);
-            float wRUp = Mathf.Clamp(osc.RPosY, 0f, MaxWeight);
-            float wRSide = Mathf.Clamp(osc.RPosX, 0f, MaxWeight);
-
-            for (int i = 0; i < osc.Renderers.Count; i++)
-            {
-                var s = osc.Renderers[i];
-                if (s == null || s.Renderer == null) continue;
-
-                s.Renderer.SetBlendShapeWeight(s.LUpDown, wLUp);
-                s.Renderer.SetBlendShapeWeight(s.LSide, wLSide);
-                s.Renderer.SetBlendShapeWeight(s.RUpDown, wRUp);
-                s.Renderer.SetBlendShapeWeight(s.RSide, wRSide);
-
-                if (!osc.LoggedReadback && (wLUp > 5f || wRUp > 5f))
-                {
-                    osc.LoggedReadback = true;
-                    float actualL = s.Renderer.GetBlendShapeWeight(s.LUpDown);
-                    float actualR = s.Renderer.GetBlendShapeWeight(s.RUpDown);
-                    LivingCompanionsPlugin.Log?.LogInfo(
-                        $"[ButtockJiggle][Readback] smr='{s.Renderer.name}' active={s.Renderer.gameObject.activeInHierarchy} " +
-                        $"set=({wLUp:F1}, {wRUp:F1}) -> readback=({actualL:F1}, {actualR:F1})"
-                    );
-                }
-            }
-        }
-
-        private static void ResetWeights(ButtockOscillator osc)
-        {
-            if (osc == null || osc.Renderers == null) return;
-            for (int i = 0; i < osc.Renderers.Count; i++)
-            {
-                var s = osc.Renderers[i];
-                if (s == null || s.Renderer == null) continue;
-                s.Renderer.SetBlendShapeWeight(s.LUpDown, 0f);
-                s.Renderer.SetBlendShapeWeight(s.LSide, 0f);
-                s.Renderer.SetBlendShapeWeight(s.RUpDown, 0f);
-                s.Renderer.SetBlendShapeWeight(s.RSide, 0f);
-            }
-            osc.LPosY = osc.LVelY = 0f;
-            osc.LPosX = osc.LVelX = 0f;
-            osc.RPosY = osc.RVelY = 0f;
-            osc.RPosX = osc.RVelX = 0f;
-        }
-
-        private static ButtockOscillator GetOrCreateOscillator(CharacterCustomization cc)
-        {
-            if (cc == null) return null;
-            int id = cc.GetInstanceID();
-
-            if (_oscillators.TryGetValue(id, out var existing) && existing != null && existing.Renderers.Count > 0)
-            {
-                return existing;
-            }
-
-            Transform pelvis = null;
-            if (cc.bonesNeedSave != null)
-            {
-                for (int i = 0; i < cc.bonesNeedSave.Count; i++)
-                {
-                    if (cc.bonesNeedSave[i] != null && cc.bonesNeedSave[i].name.EndsWith("pelvis"))
-                    {
-                        pelvis = cc.bonesNeedSave[i];
-                        break;
-                    }
-                }
-            }
-
-            var osc = new ButtockOscillator
-            {
-                Character = cc,
-                Pelvis = pelvis
-            };
-
-            var allSmrs = cc.GetComponentsInChildren<SkinnedMeshRenderer>(false);
-            for (int i = 0; i < allSmrs.Length; i++)
-            {
-                var smr = allSmrs[i];
-                if (smr == null || smr.sharedMesh == null) continue;
-                if (smr.sharedMesh.GetBlendShapeIndex(MorphGluteSize) < 0 &&
-                    smr.sharedMesh.GetBlendShapeIndex(MorphHipSize) < 0) continue;
-
-                var shapes = EnsureProceduralShapes(smr);
-                if (shapes != null)
-                {
-                    osc.Renderers.Add(shapes);
-                    LivingCompanionsPlugin.Log?.LogInfo(
-                        $"[ButtockJiggle] Attached to active SMR '{smr.name}' on {cc.characterName} (mesh='{smr.sharedMesh.name}', verts={smr.sharedMesh.vertexCount})"
-                    );
-                }
-            }
-
-            if (osc.Renderers.Count == 0) return null;
-
-            _oscillators[id] = osc;
-            return osc;
-        }
-
-        private static MeshShapeIndices EnsureProceduralShapes(SkinnedMeshRenderer smr)
-        {
-            if (smr == null || smr.sharedMesh == null) return null;
-            Mesh mesh = smr.sharedMesh;
-
-            int idxLUp = mesh.GetBlendShapeIndex(ShapeLUpDown);
-            if (idxLUp < 0)
-            {
-                BuildBlendShapesOnMesh(smr);
-            }
-
-            int lUp = mesh.GetBlendShapeIndex(ShapeLUpDown);
-            int lSide = mesh.GetBlendShapeIndex(ShapeLSide);
-            int rUp = mesh.GetBlendShapeIndex(ShapeRUpDown);
-            int rSide = mesh.GetBlendShapeIndex(ShapeRSide);
-
-            if (lUp < 0 || lSide < 0 || rUp < 0 || rSide < 0) return null;
-
-            return new MeshShapeIndices
-            {
-                Renderer = smr,
-                LUpDown = lUp,
-                LSide = lSide,
-                RUpDown = rUp,
-                RSide = rSide
-            };
-        }
-
-        private static void BuildBlendShapesOnMesh(SkinnedMeshRenderer smr)
-        {
-            Mesh mesh = smr.sharedMesh;
-            int vCount = mesh.vertexCount;
-
-            // 1. Временно обнуляем веса блендшейпов и запекаем меш текущей позы
-            int bsCount = mesh.blendShapeCount;
-            float[] savedWeights = new float[bsCount];
-            for (int b = 0; b < bsCount; b++)
-            {
-                savedWeights[b] = smr.GetBlendShapeWeight(b);
-                if (savedWeights[b] != 0f) smr.SetBlendShapeWeight(b, 0f);
-            }
-
-            Mesh baked = new Mesh();
-            smr.BakeMesh(baked);
-            Vector3[] posedVerts = baked.vertices;
-
-            for (int b = 0; b < bsCount; b++)
-            {
-                if (savedWeights[b] != 0f) smr.SetBlendShapeWeight(b, savedWeights[b]);
-            }
-            UnityEngine.Object.Destroy(baked);
-
-            // 2. Математически возвращаем вершины из текущей позы в идеальную T-позу (Bind Pose)
-            // через обратные матрицы скиннинга, не трогая живые кости в сцене
-            Vector3[] bindVerts = new Vector3[vCount];
-            Transform[] bones = smr.bones;
-            Matrix4x4[] bindposes = mesh.bindposes;
-            BoneWeight[] weights = mesh.boneWeights;
-
-            bool hasSkinData = bones != null && bindposes != null && weights != null &&
-                               bones.Length == bindposes.Length && weights.Length == vCount;
-
-            if (hasSkinData)
-            {
-                Matrix4x4 smrLocalToWorld = smr.transform.localToWorldMatrix;
-                Matrix4x4[] skinMatrices = new Matrix4x4[bones.Length];
-                for (int b = 0; b < bones.Length; b++)
-                {
-                    skinMatrices[b] = bones[b] != null
-                        ? bones[b].localToWorldMatrix * bindposes[b]
-                        : smrLocalToWorld;
-                }
-
-                for (int i = 0; i < vCount; i++)
-                {
-                    BoneWeight bw = weights[i];
-                    Matrix4x4 m = new Matrix4x4();
-                    if (bw.weight0 > 0f) AccumulateMatrix(ref m, ref skinMatrices[bw.boneIndex0], bw.weight0);
-                    if (bw.weight1 > 0f) AccumulateMatrix(ref m, ref skinMatrices[bw.boneIndex1], bw.weight1);
-                    if (bw.weight2 > 0f) AccumulateMatrix(ref m, ref skinMatrices[bw.boneIndex2], bw.weight2);
-                    if (bw.weight3 > 0f) AccumulateMatrix(ref m, ref skinMatrices[bw.boneIndex3], bw.weight3);
-
-                    Vector3 worldPos = smrLocalToWorld.MultiplyPoint3x4(posedVerts[i]);
-                    bindVerts[i] = m.inverse.MultiplyPoint3x4(worldPos);
-                }
-            }
-            else
-            {
-                bindVerts = posedVerts;
-            }
-
-            // 3. Строим строгий локальный базис таза в Bind Pose по реальным костям (pelvis, lThighBend, rThighBend)
-            Vector3 pelvisOrigin = Vector3.zero;
-            Vector3 axisRight = Vector3.right;
-            Vector3 axisUp = Vector3.up;
-            Vector3 axisForward = Vector3.forward;
-
-            if (hasSkinData)
-            {
-                int idxPelvis = -1, idxLThigh = -1, idxRThigh = -1;
-                for (int b = 0; b < bones.Length; b++)
-                {
-                    if (bones[b] == null) continue;
-                    string bName = bones[b].name;
-                    if (bName.EndsWith("pelvis", StringComparison.OrdinalIgnoreCase)) idxPelvis = b;
-                    else if (bName.IndexOf("lThighBend", StringComparison.OrdinalIgnoreCase) >= 0) idxLThigh = b;
-                    else if (bName.IndexOf("rThighBend", StringComparison.OrdinalIgnoreCase) >= 0) idxRThigh = b;
-                }
-
-                if (idxPelvis >= 0)
-                {
-                    Matrix4x4 pBind = bindposes[idxPelvis].inverse;
-                    pelvisOrigin = pBind.MultiplyPoint3x4(Vector3.zero);
-                    axisUp = pBind.MultiplyVector(Vector3.up).normalized;
-                    axisForward = pBind.MultiplyVector(Vector3.forward).normalized;
-                    axisRight = Vector3.Cross(axisUp, axisForward).normalized;
-
-                    if (idxLThigh >= 0 && idxRThigh >= 0)
-                    {
-                        Vector3 lPos = bindposes[idxLThigh].inverse.MultiplyPoint3x4(Vector3.zero);
-                        Vector3 rPos = bindposes[idxRThigh].inverse.MultiplyPoint3x4(Vector3.zero);
-                        Vector3 lr = rPos - lPos;
-                        if (lr.sqrMagnitude > 0.0001f)
-                        {
-                            axisRight = lr.normalized;
-                            axisForward = Vector3.Cross(axisRight, axisUp).normalized;
-                        }
-                    }
-                }
-            }
-
-            // 4. Считываем дельты донорского морфа (Genesis8Female__mine glute size / hip size)
-            Vector3[] gluteDelta = new Vector3[vCount];
-            Vector3[] dummyN = new Vector3[vCount];
-            Vector3[] dummyT = new Vector3[vCount];
-
-            int sourceShape = mesh.GetBlendShapeIndex(MorphGluteSize);
-            if (sourceShape < 0)
-            {
-                sourceShape = mesh.GetBlendShapeIndex(MorphHipSize);
-            }
-
-            if (sourceShape >= 0)
-            {
-                int frame = mesh.GetBlendShapeFrameCount(sourceShape) - 1;
-                mesh.GetBlendShapeFrameVertices(sourceShape, frame, gluteDelta, dummyN, dummyT);
-            }
-
-            Vector3[] lUp = new Vector3[vCount];
-            Vector3[] lSide = new Vector3[vCount];
-            Vector3[] rUp = new Vector3[vCount];
-            Vector3[] rSide = new Vector3[vCount];
-
-            int leftVerts = 0;
-            int rightVerts = 0;
-
-            Vector3 upDir = new Vector3(0f, MaxVerticalDisplacement, -MaxBackDisplacement);
-            Vector3 sideDirL = (-axisRight * MaxLateralDisplacement) + new Vector3(0f, MaxVerticalDisplacement * 0.25f, MaxBackDisplacement * 0.6f);
-            Vector3 sideDirR = (axisRight * MaxLateralDisplacement) + new Vector3(0f, MaxVerticalDisplacement * 0.25f, MaxBackDisplacement * 0.6f);
-
-            for (int i = 0; i < vCount; i++)
-            {
-                Vector3 rel = bindVerts[i] - pelvisOrigin;
-                float x = Vector3.Dot(rel, axisRight);
-
-                float weight = 0f;
-                if (sourceShape >= 0)
-                {
-                    float mag = gluteDelta[i].magnitude;
-                    if (mag > 0.0005f)
-                    {
-                        weight = Mathf.Clamp01(mag / 0.025f);
-                    }
-                }
-                else
-                {
-                    float y = Vector3.Dot(rel, axisUp);
-                    float z = rel.z;
-                    Vector3 center = new Vector3(x < 0f ? -0.085f : 0.085f, -0.04f, -0.09f);
-                    float d = Vector3.Distance(new Vector3(x, y, z), center);
-                    if (d < 0.14f)
-                    {
-                        float t = 1f - (d / 0.14f);
-                        weight = t * t * (3f - 2f * t);
-                    }
-                }
-
-                if (weight <= 0.001f) continue;
-
-                float centerMask = Mathf.SmoothStep(0.004f, 0.028f, Mathf.Abs(x));
-                float finalW = weight * centerMask;
-                if (finalW <= 0.001f) continue;
-
-                Vector3 upDisp = upDir * finalW;
-
-                if (x < 0f)
-                {
-                    lUp[i] = upDisp;
-                    lSide[i] = sideDirL * finalW;
-                    leftVerts++;
-                }
-                else
-                {
-                    rUp[i] = upDisp;
-                    rSide[i] = sideDirR * finalW;
-                    rightVerts++;
-                }
-            }
-
-            Vector3[] zeroNormals = new Vector3[vCount];
-            Vector3[] zeroTangents = new Vector3[vCount];
-
-            // Строго по ОДНОМУ фрейму (100f) на каждый блендшейп — так же, как в первой рабочей версии!
-            mesh.AddBlendShapeFrame(ShapeLUpDown, 100f, lUp, zeroNormals, zeroTangents);
-            mesh.AddBlendShapeFrame(ShapeLSide, 100f, lSide, zeroNormals, zeroTangents);
-            mesh.AddBlendShapeFrame(ShapeRUpDown, 100f, rUp, zeroNormals, zeroTangents);
-            mesh.AddBlendShapeFrame(ShapeRSide, 100f, rSide, zeroNormals, zeroTangents);
-            mesh.UploadMeshData(false);
-
-            string foundName = sourceShape >= 0 ? mesh.GetBlendShapeName(sourceShape) : "NONE";
-            LivingCompanionsPlugin.Log?.LogInfo(
-                $"[ButtockJiggle] Built 4 single-frame BindPose morphs on '{mesh.name}' (donor='{foundName}', L_verts={leftVerts}, R_verts={rightVerts})."
-            );
-        }
-
-        private static void AccumulateMatrix(ref Matrix4x4 target, ref Matrix4x4 source, float weight)
-        {
-            target.m00 += source.m00 * weight; target.m01 += source.m01 * weight; target.m02 += source.m02 * weight; target.m03 += source.m03 * weight;
-            target.m10 += source.m10 * weight; target.m11 += source.m11 * weight; target.m12 += source.m12 * weight; target.m13 += source.m13 * weight;
-            target.m20 += source.m20 * weight; target.m21 += source.m21 * weight; target.m22 += source.m22 * weight; target.m23 += source.m23 * weight;
-            target.m30 += source.m30 * weight; target.m31 += source.m31 * weight; target.m32 += source.m32 * weight; target.m33 += source.m33 * weight;
-        }
-    }
-
 }
 </file>
 
@@ -4651,6 +3966,837 @@ namespace LivingCompanions.Core
             return true;
         }
     }
+}
+</file>
+
+<file path="LivingCompanions/Core/ModConfig.cs">
+using BepInEx.Configuration;
+using UnityEngine;
+
+namespace LivingCompanions.Core
+{
+	public static class ModConfig
+	{
+		// === Управление и переноска (из CompanionRoleplay) ===
+		public static ConfigEntry<KeyCode> InteractionKey;
+		public static ConfigEntry<float> GrabDistance;
+		public static ConfigEntry<Vector3> CarryLocalPosOffset;
+		public static ConfigEntry<Vector3> CarryLocalRotOffset;
+
+		// === Общие настройки и баланс эмоций ===
+		public static ConfigEntry<bool> IncludePlayerCharacter;
+		public static ConfigEntry<bool> ShowDebugOverlay;
+		public static ConfigEntry<KeyCode> ToggleDebugKey;
+		public static ConfigEntry<float> BaseGainSpeed;
+		public static ConfigEntry<float> BaseDecaySpeed;
+		public static ConfigEntry<bool> EnableCastleLifeFix;
+		public static ConfigEntry<float> MinRoutineInterval;
+		public static ConfigEntry<float> MaxRoutineInterval;
+
+		// === Визуал лица и пота ===
+		public static ConfigEntry<Color> BlushColorConfig;
+		public static ConfigEntry<float> MaxBlushAlpha;
+		public static ConfigEntry<float> SweatGlossBoost;
+		public static ConfigEntry<float> MinPeakSweatGloss;
+
+		// === Покраснение тела от шлепков (Body Blush) ===
+		public static ConfigEntry<bool> EnableBodyBlush;
+		public static ConfigEntry<Color> BodyBlushColor;
+		public static ConfigEntry<float> MaxBodyBlushAlpha;
+		public static ConfigEntry<float> BodyBlushRiseDuration;
+		public static ConfigEntry<float> BodyBlushCooldownDuration;
+        public static ConfigEntry<float> CurvaceousSlapStrengthScale;
+
+        // === VFX (Сердечки) ===
+        public static ConfigEntry<bool> EnableHeartVfx;
+		public static ConfigEntry<float> HeartVfxMinArousal;
+		public static ConfigEntry<float> HeartVfxPeakArousal;
+		public static ConfigEntry<float> HeartVfxAmbientMinRate;
+		public static ConfigEntry<float> HeartVfxAmbientMaxRate;
+		public static ConfigEntry<float> HeartVfxPeakRate;
+		public static ConfigEntry<float> HeartVfxDecayVelocityThreshold;
+		public static ConfigEntry<float> HeartVfxSurgeVelocityThreshold;
+		public static ConfigEntry<Color> HeartVfxSurgeTint;
+		public static ConfigEntry<Color> HeartVfxPeakTint;
+
+		// === Аудио (Дыхание и стоны от Arousal) ===
+		public static ConfigEntry<bool> EnableArousalMoans;
+
+		// === Физика груди (DuckType.Jiggle) ===
+		public static ConfigEntry<bool> EnableBreastPhysics;
+		public static ConfigEntry<int> BreastUpdateMode;
+		public static ConfigEntry<float> BreastCaressCoupling;
+		public static ConfigEntry<float> BreastImpactCoupling;
+
+		// === Гравитация груди и Morph74 ===
+		public static ConfigEntry<bool> EnableGravityAddon;
+		public static ConfigEntry<bool> DisableVanillaJiggle;
+		public static ConfigEntry<float> GravityStrength;
+		public static ConfigEntry<float> InertiaStrength;
+		public static ConfigEntry<float> VerticalStiffness;
+		public static ConfigEntry<float> VerticalDamping;
+		public static ConfigEntry<float> MaxAngleDown;
+		public static ConfigEntry<float> MaxAngleUp;
+		public static ConfigEntry<float> MaxAngleSide;
+		public static ConfigEntry<bool> CompensateStandingPose;
+
+		public static ConfigEntry<bool> EnableMorph74;
+		public static ConfigEntry<float> Morph74Sensitivity;
+		public static ConfigEntry<float> Morph74MaxDelta;
+		public static ConfigEntry<bool> OnlyWhenTopless;
+
+		// === Фильтры одежды (Clothing State) ===
+		public static ConfigEntry<string> OpenChestOutfitsList;
+		public static ConfigEntry<string> ButtocksCoveringOutfitsList;
+
+		public static void Initialize(ConfigFile config)
+		{
+			// Controls & Carry
+			InteractionKey = config.Bind("Controls", "InteractionKey", KeyCode.G,
+				"Hotkey to open the companion interaction menu or put down a carried companion.");
+			GrabDistance = config.Bind("Controls", "GrabDistance", 2.0f,
+				"Maximum interaction distance (within arm's reach) to target a companion.");
+			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(0.00f, 0.00f, 0.02f),
+				"Local position offset of the carried companion relative to the carrier's chestUpper bone.");
+			CarryLocalRotOffset = config.Bind("CarryOffsets", "LocalRotationOffset", new Vector3(0.00f, 0.00f, -1.00f),
+				"Local rotation offset of the carried companion relative to the carrier's chestUpper bone (in degrees).");
+
+			// General & Castle AI
+			IncludePlayerCharacter = config.Bind("General Settings", "Include Player Character", true,
+				"True: enable emotional reactions and ENF poses for the main player character. False: companions only.");
+			EnableCastleLifeFix = config.Bind("General Settings", "Enable Castle Life Fix", true,
+				"Fixes companion animation freeze after Free Pose Mode and restores autonomous castle behavior.");
+			ShowDebugOverlay = config.Bind("Debug Settings", "Show Debug Overlay", false,
+				"Show the diagnostic emotion overlay above companions.");
+			ToggleDebugKey = config.Bind("Debug Settings", "Toggle Overlay Key", KeyCode.F8,
+				"Key to toggle the debug overlay on/off.");
+
+			BaseGainSpeed = config.Bind("Balance Settings", "Base Gain Speed", 25f,
+				"Base speed of embarrassment increase per second.");
+			BaseDecaySpeed = config.Bind("Balance Settings", "Base Decay Speed", 15f,
+				"Base speed of embarrassment decrease per second.");
+
+			MinRoutineInterval = config.Bind("Castle AI Settings", "Min Routine Interval", 60f,
+				"Minimum time in seconds before a companion changes her activity or furniture in the castle.");
+			MaxRoutineInterval = config.Bind("Castle AI Settings", "Max Routine Interval", 180f,
+				"Maximum time in seconds before a companion changes her activity or furniture in the castle.");
+
+			// Skin Visual Settings
+			BlushColorConfig = config.Bind("Visual Settings", "Blush Color", new Color(0.99f, 0.0f, 0.106f, 1.0f),
+				"Tint color for the dynamic cheek blush decal.");
+			MaxBlushAlpha = config.Bind("Visual Settings", "Max Blush Intensity", 0.99f,
+				"Maximum alpha transparency (0.0 to 1.0) of the blush decal at 100 Embarrassment.");
+			SweatGlossBoost = config.Bind("Visual Settings", "Sweat Gloss Boost", 0.30f,
+				"Additional skin smoothness added at 100% emotional stress.");
+			MinPeakSweatGloss = config.Bind("Visual Settings", "Min Peak Sweat Gloss", 0.12f,
+				"Minimum target skin smoothness at 100% stress.");
+
+			// Body Blush (Slap Marks & Flush)
+			EnableBodyBlush = config.Bind("Visual Settings", "Enable Body Blush", true,
+				"Enable gradual skin redness on chest/buttocks after physical impacts.");
+			BodyBlushColor = config.Bind("Visual Settings", "Body Blush Color", new Color(0.97f, 0.0f, 0.106f, 1.0f),
+				"Tint color for body slap redness.");
+			MaxBodyBlushAlpha = config.Bind("Visual Settings", "Max Body Blush Alpha", 0.99f,
+				"Maximum alpha transparency (0.0 to 1.0) of body redness at peak.");
+			BodyBlushRiseDuration = config.Bind("Visual Settings", "Body Blush Rise Seconds", 10f,
+				"Time in seconds for skin redness to bloom after an impact.");
+			BodyBlushCooldownDuration = config.Bind("Visual Settings", "Body Blush Cooldown Seconds", 800.0f,
+				"Time in seconds for body redness to completely fade away.");
+            CurvaceousSlapStrengthScale = config.Bind("Buttock Physics", "Curvaceous Slap Strength Scale", 1.15f,
+				"Strength multiplier passed to Curvaceous API on glute slaps (1.0 = ~3 cm displacement at full intensity, max 3.0).");
+
+            // Hearts VFX
+            EnableHeartVfx = config.Bind("Visual Settings", "Enable Arousal Hearts VFX", true,
+				"Spawn floating heart particles above characters when their arousal increases.");
+			HeartVfxMinArousal = config.Bind("Visual Settings", "Hearts VFX Min Arousal", 25f,
+				"Minimum Arousal level (0-100) required for background (ambient) floating hearts.");
+			HeartVfxPeakArousal = config.Bind("Visual Settings", "Hearts VFX Peak Arousal", 92f,
+				"Arousal level (0-100) that triggers the peak/climax heart emission mode.");
+			HeartVfxAmbientMinRate = config.Bind("Visual Settings", "Hearts VFX Ambient Min Rate", 0.25f,
+				"Minimum background hearts per second right above the Min Arousal threshold.");
+			HeartVfxAmbientMaxRate = config.Bind("Visual Settings", "Hearts VFX Ambient Max Rate", 1.8f,
+				"Maximum background hearts per second just below Peak Arousal.");
+			HeartVfxPeakRate = config.Bind("Visual Settings", "Hearts VFX Peak Spawn Rate", 9.5f,
+				"Hearts per second spawned during Peak Arousal.");
+			HeartVfxDecayVelocityThreshold = config.Bind("Visual Settings", "Hearts VFX Decay Block Speed", 1.2f,
+				"Arousal drop speed (units/sec) above which even background hearts are suppressed.");
+			HeartVfxSurgeVelocityThreshold = config.Bind("Visual Settings", "Hearts VFX Surge Speed Threshold", 2.2f,
+				"Arousal gain speed (units/sec) that triggers a surge burst of hearts.");
+			HeartVfxSurgeTint = config.Bind("Visual Settings", "Hearts VFX Surge Tint", new Color(1.00f, 0.72f, 0.78f, 1.00f),
+				"Color multiplier applied to surge burst hearts.");
+			HeartVfxPeakTint = config.Bind("Visual Settings", "Hearts VFX Peak Tint", new Color(0.85f, 0.15f, 0.25f, 1.00f),
+				"Crimson color multiplier applied to hearts during Peak Arousal.");
+
+			// Audio Settings
+			EnableArousalMoans = config.Bind("Audio Settings", "Enable Arousal Breathing & Moans", false,
+				"Enable continuous breathing and soft moan audio clips driven by character Arousal (disabled by default).");
+			
+			// Breast Physics
+			EnableBreastPhysics = config.Bind("Breast Physics", "Enabled", true,
+				"Enable custom breast jiggle sliders and physics.");
+			BreastUpdateMode = config.Bind("Breast Physics", "Update Mode", 0,
+				"0 = Auto, 1 = Per Frame, 2 = Post Frame, 3 = On Physics Update");
+			BreastCaressCoupling = config.Bind("Breast Physics", "Caress Velocity Coupling", 0.35f,
+				"How strongly gentle caressing hands pull the breast Jiggle bone along (0.0 = off, 0.35 = soft, 0.8 = strong).");
+			BreastImpactCoupling = config.Bind("Breast Physics", "Impact Velocity Coupling", 1.15f,
+				"How strongly physical slaps/impacts transfer velocity to the breast Jiggle bone.");
+			
+			// Gravity Addon & Morph 74
+			EnableGravityAddon = config.Bind("GravityAddon", "EnableAddon", true,
+				"Enable custom breast gravity and linear inertia simulation.");
+			DisableVanillaJiggle = config.Bind("GravityAddon", "DisableVanillaJiggle", false,
+				"Disable built-in DuckType.Jiggle physics (for testing).");
+			GravityStrength = config.Bind("GravityAddon", "GravityStrength", 1.0f,
+				"Gravity strength multiplier (0 = off, 1 = normal).");
+			InertiaStrength = config.Bind("GravityAddon", "InertiaStrength", 0.0f,
+				"Linear inertia multiplier (0 = static gravity sag only, 1 = full dynamic bounce).");
+			VerticalStiffness = config.Bind("GravityAddon", "VerticalStiffness", 180.0f,
+				"Spring stiffness for vertical bounce.");
+			VerticalDamping = config.Bind("GravityAddon", "VerticalDamping", 10.0f,
+				"Damping factor for oscillation decay.");
+			MaxAngleDown = config.Bind("GravityAddon", "MaxAngleDown", 14.0f,
+				"Maximum downward/forward sag angle in degrees.");
+			MaxAngleUp = config.Bind("GravityAddon", "MaxAngleUp", 10.0f,
+				"Maximum upward bounce angle in degrees.");
+			MaxAngleSide = config.Bind("GravityAddon", "MaxAngleSide", 5.0f,
+				"Maximum lateral gravity shift angle in degrees.");
+			CompensateStandingPose = config.Bind("GravityAddon", "CompensateStandingPose", true,
+				"Subtract baseline standing gravity offset so the default pose remains unchanged.");
+			EnableMorph74 = config.Bind("Morph74Experiment", "EnableMorph74", true,
+				"Drive blendshape 74 (breast lift/compression) when breasts move upward.");
+			Morph74Sensitivity = config.Bind("Morph74Experiment", "Morph74Sensitivity", 4.0f,
+				"Blendshape weight sensitivity per degree of upward lift.");
+			Morph74MaxDelta = config.Bind("Morph74Experiment", "Morph74MaxDelta", 45.0f,
+				"Maximum additional blendshape weight added above the character's base value.");
+			OnlyWhenTopless = config.Bind("Morph74Experiment", "OnlyWhenTopless", true,
+				"Apply Morph74 only when the chest is uncovered to prevent clipping through clothing.");
+			
+			// Clothing Filters
+			OpenChestOutfitsList = config.Bind("Clothing Filters", "Open Chest Outfits", "Body Harness, Christmas Style Red Corset, Valentina Bra",
+				"Comma-separated item names in armor/bra slots that leave the chest uncovered.");
+			ButtocksCoveringOutfitsList = config.Bind("Clothing Filters", "Buttocks Covering Outfits", "",
+				"Comma-separated item names that cover or block buttocks jiggle on slap. Empty = buttocks exposed by default.");
+		}
+	}
+}
+</file>
+
+<file path="LivingCompanions/Somatic/Physics/ButtockJiggleModule.cs">
+using System;
+using System.Collections.Generic;
+using FurnitureAnimations;
+using UnityEngine;
+using LivingCompanions.Core;
+
+namespace LivingCompanions.Somatic.Physics
+{
+    public static class ButtockJiggleModule
+    {
+        private const string ShapeLUpDown = "CS_Bum_L_UpDown";
+        private const string ShapeLSide = "CS_Bum_L_Side";
+        private const string ShapeRUpDown = "CS_Bum_R_UpDown";
+        private const string ShapeRSide = "CS_Bum_R_Side";
+
+        private const float MaxVerticalDisplacement = 5f;
+        private const float MaxBackDisplacement = 3f;
+        private const float MaxLateralDisplacement = 4f;
+
+        // Точные имена донорских блендшейпов ягодиц и бёдер в меше тела
+        public const string MorphGluteSize = "Genesis8Female__mine glute size";
+        public const string MorphHipSize = "Genesis8Female__mine hip size";
+
+        private class MeshShapeIndices
+        {
+            public SkinnedMeshRenderer Renderer;
+            public int LUpDown = -1;
+            public int LSide = -1;
+            public int RUpDown = -1;
+            public int RSide = -1;
+        }
+
+        private class ButtockOscillator
+        {
+            public CharacterCustomization Character;
+            public Transform Pelvis;
+            public List<MeshShapeIndices> Renderers = new List<MeshShapeIndices>();
+
+            // Состояние левой и правой ягодиц по двум осям (UpDown, Side)
+            public float LPosY, LVelY, LPosX, LVelX;
+            public float RPosY, RVelY, RPosX, RVelX;
+            public bool IsActive;
+
+            public float PeakWeightL;
+            public float PeakWeightR;
+            public bool LoggedReadback;
+        }
+
+        private static bool _initialized;
+        private static readonly Dictionary<int, ButtockOscillator> _oscillators = new Dictionary<int, ButtockOscillator>();
+        private static readonly List<int> _inactiveCleanup = new List<int>();
+
+        // Настройки пружины (можно позже вынести в SomaticConfig)
+        public static bool EnableButtockSlapJiggle = true;
+        public static float Stiffness = 190f;       // Жёсткость упругости (частота колебаний)
+        public static float Damping = 7.5f;        // Затухание (время успокоения ~0.55 сек)
+        public static float ImpulseScale = 900.0f;  // Амплитуда отклика на шлепок (в единицах веса 0..100)
+        public static float MaxWeight = 95f;        // Максимальный вес блендшейпа
+
+        public static void Initialize()
+        {
+            if (_initialized) return;
+            _initialized = true;
+
+            LoveKinematicBridge.OnDetailedImpactSample -= HandleDetailedImpact;
+            LoveKinematicBridge.OnDetailedImpactSample += HandleDetailedImpact;
+            LivingCompanionsPlugin.Log?.LogInfo("[ButtockJiggle] Subscribed to LoveKinematicBridge.OnDetailedImpactSample.");
+        }
+
+        public static void Shutdown()
+        {
+            LoveKinematicBridge.OnDetailedImpactSample -= HandleDetailedImpact;
+            foreach (var kvp in _oscillators)
+            {
+                if (kvp.Value != null)
+                {
+                    ResetWeights(kvp.Value);
+                }
+            }
+            _oscillators.Clear();
+            _initialized = false;
+        }
+
+        private static void HandleDetailedImpact(
+            CharacterCustomization source,
+            string sourceZone,
+            CharacterCustomization target,
+            string targetZone,
+            string exactSubZone,
+            float intensity,
+            Vector3 impactVelocity)
+        {
+            try
+            {
+                if (!EnableButtockSlapJiggle || target == null || intensity <= 0.01f) return;
+                if (targetZone != "Pelvis" && targetZone != "Thighs") return;
+
+                // 1. Приоритетная ветка: Curvaceous API (работает и в одежде, учитывает настройки F2)
+                if (CurvaceousBridge.IsAvailable(target))
+                {
+                    int cheek = exactSubZone == "Pelvis"
+                        ? -1
+                        : (exactSubZone == "LeftPelvis" || exactSubZone == "LeftThigh" ? 0 : 1);
+
+                    float scale = ModConfig.CurvaceousSlapStrengthScale != null
+                        ? ModConfig.CurvaceousSlapStrengthScale.Value
+                        : 1.15f;
+
+                    float strength = intensity * scale;
+                    if (targetZone == "Thighs")
+                    {
+                        strength *= 0.55f;
+                    }
+
+                    Vector3 slapDir = impactVelocity.sqrMagnitude > 0.001f
+                        ? impactVelocity
+                        : target.transform.forward;
+
+                    if (CurvaceousBridge.Slap(target, cheek, strength, slapDir))
+                    {
+                        LivingCompanionsPlugin.Log?.LogInfo(
+                            $"[ButtockJiggle -> Curvaceous] Slap delegated to {target.characterName} " +
+                            $"(cheek={cheek}, strength={strength:F2}, zone={exactSubZone})"
+                        );
+                        return;
+                    }
+                    else
+                    {
+                        LivingCompanionsPlugin.Log?.LogWarning(
+                            $"[ButtockJiggle -> Curvaceous] BumSlap returned false ({CurvaceousBridge.GetLastError()}), falling back to built-in shapes."
+                        );
+                    }
+                }
+
+                // 2. Автономный фоллбэк: встроенная пружина на процедурных блендшейпах
+                if (!ClothingStateCache.AreButtocksExposed(target))
+                {
+                    LivingCompanionsPlugin.Log?.LogInfo($"[ButtockJiggle][Skip] Buttocks covered for {target.characterName}");
+                    return;
+                }
+
+                var osc = GetOrCreateOscillator(target);
+                if (osc == null || osc.Renderers == null || osc.Renderers.Count == 0)
+                {
+                    LivingCompanionsPlugin.Log?.LogInfo(
+                        $"[ButtockJiggle][Skip] osc={(osc != null)}, renderers={(osc?.Renderers?.Count ?? 0)}, " +
+                        $"body={(target.body != null)}, mesh={(target.body != null && target.body.sharedMesh != null)}"
+                    );
+                    return;
+                }
+
+                bool isLeft = exactSubZone == "LeftPelvis" || exactSubZone == "LeftThigh";
+                if (exactSubZone == "Pelvis" && source != null)
+                {
+                    Vector3 localDelta = osc.Pelvis != null
+                        ? osc.Pelvis.InverseTransformPoint(source.transform.position)
+                        : Vector3.zero;
+                    isLeft = localDelta.x < 0f;
+                }
+
+                Transform refBone = osc.Pelvis != null ? osc.Pelvis : target.transform;
+                Vector3 dir = impactVelocity.sqrMagnitude > 0.001f ? impactVelocity.normalized : refBone.forward;
+
+                float upDot = Vector3.Dot(dir, refBone.up);
+                float rightDot = Vector3.Dot(dir, refBone.right);
+
+                float vY = (0.75f + Mathf.Clamp(upDot, -0.5f, 1.0f) * 0.6f) * intensity * ImpulseScale;
+                float outSign = isLeft ? -1f : 1f;
+                float vX = (outSign * 0.45f + Mathf.Clamp(rightDot, -1.0f, 1.0f) * 0.75f) * intensity * ImpulseScale;
+
+                if (targetZone == "Thighs")
+                {
+                    vY *= 0.55f;
+                    vX *= 0.55f;
+                }
+
+                if (isLeft)
+                {
+                    osc.LVelY += vY;
+                    osc.LVelX += vX;
+                    osc.RVelY += vY * 0.15f;
+                }
+                else
+                {
+                    osc.RVelY += vY;
+                    osc.RVelX += vX;
+                    osc.LVelY += vY * 0.15f;
+                }
+
+                osc.IsActive = true;
+
+                LivingCompanionsPlugin.Log?.LogInfo(
+                    $"[ButtockJiggle] Impulse applied to {target.characterName} ({(isLeft ? "Left" : "Right")}): " +
+                    $"intensity={intensity:F2}, vY={vY:F1}, vX={vX:F1}"
+                );
+            }
+            catch (Exception ex)
+            {
+                LivingCompanionsPlugin.Log?.LogError($"[ButtockJiggle] Exception in HandleDetailedImpact: {ex}");
+            }
+        }
+
+        public static void UpdateAll(float dt)
+        {
+            if (_oscillators.Count == 0) return;
+
+            float clampedDt = Mathf.Clamp(dt, 0.001f, 0.05f);
+            const int subSteps = 3;
+            float subDt = clampedDt / subSteps;
+
+            _inactiveCleanup.Clear();
+
+            foreach (var kvp in _oscillators)
+            {
+                var osc = kvp.Value;
+                if (osc == null || osc.Character == null || osc.Renderers == null || osc.Renderers.Count == 0)
+                {
+                    _inactiveCleanup.Add(kvp.Key);
+                    continue;
+                }
+
+                if (!osc.IsActive) continue;
+
+                // Если во время колебаний персонаж оделся — плавно гасим вес в 0
+                if (!ClothingStateCache.AreButtocksExposed(osc.Character))
+                {
+                    ResetWeights(osc);
+                    osc.IsActive = false;
+                    continue;
+                }
+
+                for (int s = 0; s < subSteps; s++)
+                {
+                    StepSpring(ref osc.LPosY, ref osc.LVelY, subDt);
+                    StepSpring(ref osc.LPosX, ref osc.LVelX, subDt);
+                    StepSpring(ref osc.RPosY, ref osc.RVelY, subDt);
+                    StepSpring(ref osc.RPosX, ref osc.RVelX, subDt);
+                }
+
+                ApplyWeights(osc);
+
+                float curL = Mathf.Max(Mathf.Abs(osc.LPosY), Mathf.Abs(osc.LPosX));
+                float curR = Mathf.Max(Mathf.Abs(osc.RPosY), Mathf.Abs(osc.RPosX));
+                if (curL > osc.PeakWeightL) osc.PeakWeightL = curL;
+                if (curR > osc.PeakWeightR) osc.PeakWeightR = curR;
+
+                float totalEnergy =
+                    Mathf.Abs(osc.LPosY) + Mathf.Abs(osc.LVelY) * 0.05f +
+                    Mathf.Abs(osc.LPosX) + Mathf.Abs(osc.LVelX) * 0.05f +
+                    Mathf.Abs(osc.RPosY) + Mathf.Abs(osc.RVelY) * 0.05f +
+                    Mathf.Abs(osc.RPosX) + Mathf.Abs(osc.RVelX) * 0.05f;
+
+                if (totalEnergy < 0.02f)
+                {
+                    float peakCmL = (Mathf.Min(osc.PeakWeightL, MaxWeight) / 100f) * MaxVerticalDisplacement * 100f;
+                    float peakCmR = (Mathf.Min(osc.PeakWeightR, MaxWeight) / 100f) * MaxVerticalDisplacement * 100f;
+                    LivingCompanionsPlugin.Log?.LogInfo(
+                        $"[ButtockJiggle] Wave finished on {osc.Character.characterName}: " +
+                        $"PeakL={osc.PeakWeightL:F1}% (~{peakCmL:F2} cm), PeakR={osc.PeakWeightR:F1}% (~{peakCmR:F2} cm)"
+                    );
+                    osc.PeakWeightL = 0f;
+                    osc.PeakWeightR = 0f;
+                    osc.LoggedReadback = false;
+
+                    ResetWeights(osc);
+                    osc.IsActive = false;
+                }
+            }
+
+            for (int i = 0; i < _inactiveCleanup.Count; i++)
+                _oscillators.Remove(_inactiveCleanup[i]);
+        }
+
+        private static void StepSpring(ref float pos, ref float vel, float dt)
+        {
+            float force = -Stiffness * pos - Damping * vel;
+            vel += force * dt;
+            pos += vel * dt;
+        }
+
+        private static void ApplyWeights(ButtockOscillator osc)
+        {
+            float wLUp = Mathf.Clamp(osc.LPosY, 0f, MaxWeight);
+            float wLSide = Mathf.Clamp(osc.LPosX, 0f, MaxWeight);
+            float wRUp = Mathf.Clamp(osc.RPosY, 0f, MaxWeight);
+            float wRSide = Mathf.Clamp(osc.RPosX, 0f, MaxWeight);
+
+            for (int i = 0; i < osc.Renderers.Count; i++)
+            {
+                var s = osc.Renderers[i];
+                if (s == null || s.Renderer == null) continue;
+
+                s.Renderer.SetBlendShapeWeight(s.LUpDown, wLUp);
+                s.Renderer.SetBlendShapeWeight(s.LSide, wLSide);
+                s.Renderer.SetBlendShapeWeight(s.RUpDown, wRUp);
+                s.Renderer.SetBlendShapeWeight(s.RSide, wRSide);
+
+                if (!osc.LoggedReadback && (wLUp > 5f || wRUp > 5f))
+                {
+                    osc.LoggedReadback = true;
+                    float actualL = s.Renderer.GetBlendShapeWeight(s.LUpDown);
+                    float actualR = s.Renderer.GetBlendShapeWeight(s.RUpDown);
+                    LivingCompanionsPlugin.Log?.LogInfo(
+                        $"[ButtockJiggle][Readback] smr='{s.Renderer.name}' active={s.Renderer.gameObject.activeInHierarchy} " +
+                        $"set=({wLUp:F1}, {wRUp:F1}) -> readback=({actualL:F1}, {actualR:F1})"
+                    );
+                }
+            }
+        }
+
+        private static void ResetWeights(ButtockOscillator osc)
+        {
+            if (osc == null || osc.Renderers == null) return;
+            for (int i = 0; i < osc.Renderers.Count; i++)
+            {
+                var s = osc.Renderers[i];
+                if (s == null || s.Renderer == null) continue;
+                s.Renderer.SetBlendShapeWeight(s.LUpDown, 0f);
+                s.Renderer.SetBlendShapeWeight(s.LSide, 0f);
+                s.Renderer.SetBlendShapeWeight(s.RUpDown, 0f);
+                s.Renderer.SetBlendShapeWeight(s.RSide, 0f);
+            }
+            osc.LPosY = osc.LVelY = 0f;
+            osc.LPosX = osc.LVelX = 0f;
+            osc.RPosY = osc.RVelY = 0f;
+            osc.RPosX = osc.RVelX = 0f;
+        }
+
+        private static ButtockOscillator GetOrCreateOscillator(CharacterCustomization cc)
+        {
+            if (cc == null) return null;
+            int id = cc.GetInstanceID();
+
+            if (_oscillators.TryGetValue(id, out var existing) && existing != null && existing.Renderers.Count > 0)
+            {
+                return existing;
+            }
+
+            Transform pelvis = null;
+            if (cc.bonesNeedSave != null)
+            {
+                for (int i = 0; i < cc.bonesNeedSave.Count; i++)
+                {
+                    if (cc.bonesNeedSave[i] != null && cc.bonesNeedSave[i].name.EndsWith("pelvis"))
+                    {
+                        pelvis = cc.bonesNeedSave[i];
+                        break;
+                    }
+                }
+            }
+
+            var osc = new ButtockOscillator
+            {
+                Character = cc,
+                Pelvis = pelvis
+            };
+
+            var allSmrs = cc.GetComponentsInChildren<SkinnedMeshRenderer>(false);
+            for (int i = 0; i < allSmrs.Length; i++)
+            {
+                var smr = allSmrs[i];
+                if (smr == null || smr.sharedMesh == null) continue;
+                if (smr.sharedMesh.GetBlendShapeIndex(MorphGluteSize) < 0 &&
+                    smr.sharedMesh.GetBlendShapeIndex(MorphHipSize) < 0) continue;
+
+                var shapes = EnsureProceduralShapes(smr);
+                if (shapes != null)
+                {
+                    osc.Renderers.Add(shapes);
+                    LivingCompanionsPlugin.Log?.LogInfo(
+                        $"[ButtockJiggle] Attached to active SMR '{smr.name}' on {cc.characterName} (mesh='{smr.sharedMesh.name}', verts={smr.sharedMesh.vertexCount})"
+                    );
+                }
+            }
+
+            if (osc.Renderers.Count == 0) return null;
+
+            _oscillators[id] = osc;
+            return osc;
+        }
+
+        private static MeshShapeIndices EnsureProceduralShapes(SkinnedMeshRenderer smr)
+        {
+            if (smr == null || smr.sharedMesh == null) return null;
+            Mesh mesh = smr.sharedMesh;
+
+            int idxLUp = mesh.GetBlendShapeIndex(ShapeLUpDown);
+            if (idxLUp < 0)
+            {
+                BuildBlendShapesOnMesh(smr);
+            }
+
+            int lUp = mesh.GetBlendShapeIndex(ShapeLUpDown);
+            int lSide = mesh.GetBlendShapeIndex(ShapeLSide);
+            int rUp = mesh.GetBlendShapeIndex(ShapeRUpDown);
+            int rSide = mesh.GetBlendShapeIndex(ShapeRSide);
+
+            if (lUp < 0 || lSide < 0 || rUp < 0 || rSide < 0) return null;
+
+            return new MeshShapeIndices
+            {
+                Renderer = smr,
+                LUpDown = lUp,
+                LSide = lSide,
+                RUpDown = rUp,
+                RSide = rSide
+            };
+        }
+
+        private static void BuildBlendShapesOnMesh(SkinnedMeshRenderer smr)
+        {
+            Mesh mesh = smr.sharedMesh;
+            int vCount = mesh.vertexCount;
+
+            // 1. Временно обнуляем веса блендшейпов и запекаем меш текущей позы
+            int bsCount = mesh.blendShapeCount;
+            float[] savedWeights = new float[bsCount];
+            for (int b = 0; b < bsCount; b++)
+            {
+                savedWeights[b] = smr.GetBlendShapeWeight(b);
+                if (savedWeights[b] != 0f) smr.SetBlendShapeWeight(b, 0f);
+            }
+
+            Mesh baked = new Mesh();
+            smr.BakeMesh(baked);
+            Vector3[] posedVerts = baked.vertices;
+
+            for (int b = 0; b < bsCount; b++)
+            {
+                if (savedWeights[b] != 0f) smr.SetBlendShapeWeight(b, savedWeights[b]);
+            }
+            UnityEngine.Object.Destroy(baked);
+
+            // 2. Математически возвращаем вершины из текущей позы в идеальную T-позу (Bind Pose)
+            // через обратные матрицы скиннинга, не трогая живые кости в сцене
+            Vector3[] bindVerts = new Vector3[vCount];
+            Transform[] bones = smr.bones;
+            Matrix4x4[] bindposes = mesh.bindposes;
+            BoneWeight[] weights = mesh.boneWeights;
+
+            bool hasSkinData = bones != null && bindposes != null && weights != null &&
+                               bones.Length == bindposes.Length && weights.Length == vCount;
+
+            if (hasSkinData)
+            {
+                Matrix4x4 smrLocalToWorld = smr.transform.localToWorldMatrix;
+                Matrix4x4[] skinMatrices = new Matrix4x4[bones.Length];
+                for (int b = 0; b < bones.Length; b++)
+                {
+                    skinMatrices[b] = bones[b] != null
+                        ? bones[b].localToWorldMatrix * bindposes[b]
+                        : smrLocalToWorld;
+                }
+
+                for (int i = 0; i < vCount; i++)
+                {
+                    BoneWeight bw = weights[i];
+                    Matrix4x4 m = new Matrix4x4();
+                    if (bw.weight0 > 0f) AccumulateMatrix(ref m, ref skinMatrices[bw.boneIndex0], bw.weight0);
+                    if (bw.weight1 > 0f) AccumulateMatrix(ref m, ref skinMatrices[bw.boneIndex1], bw.weight1);
+                    if (bw.weight2 > 0f) AccumulateMatrix(ref m, ref skinMatrices[bw.boneIndex2], bw.weight2);
+                    if (bw.weight3 > 0f) AccumulateMatrix(ref m, ref skinMatrices[bw.boneIndex3], bw.weight3);
+
+                    Vector3 worldPos = smrLocalToWorld.MultiplyPoint3x4(posedVerts[i]);
+                    bindVerts[i] = m.inverse.MultiplyPoint3x4(worldPos);
+                }
+            }
+            else
+            {
+                bindVerts = posedVerts;
+            }
+
+            // 3. Строим строгий локальный базис таза в Bind Pose по реальным костям (pelvis, lThighBend, rThighBend)
+            Vector3 pelvisOrigin = Vector3.zero;
+            Vector3 axisRight = Vector3.right;
+            Vector3 axisUp = Vector3.up;
+            Vector3 axisForward = Vector3.forward;
+
+            if (hasSkinData)
+            {
+                int idxPelvis = -1, idxLThigh = -1, idxRThigh = -1;
+                for (int b = 0; b < bones.Length; b++)
+                {
+                    if (bones[b] == null) continue;
+                    string bName = bones[b].name;
+                    if (bName.EndsWith("pelvis", StringComparison.OrdinalIgnoreCase)) idxPelvis = b;
+                    else if (bName.IndexOf("lThighBend", StringComparison.OrdinalIgnoreCase) >= 0) idxLThigh = b;
+                    else if (bName.IndexOf("rThighBend", StringComparison.OrdinalIgnoreCase) >= 0) idxRThigh = b;
+                }
+
+                if (idxPelvis >= 0)
+                {
+                    Matrix4x4 pBind = bindposes[idxPelvis].inverse;
+                    pelvisOrigin = pBind.MultiplyPoint3x4(Vector3.zero);
+                    axisUp = pBind.MultiplyVector(Vector3.up).normalized;
+                    axisForward = pBind.MultiplyVector(Vector3.forward).normalized;
+                    axisRight = Vector3.Cross(axisUp, axisForward).normalized;
+
+                    if (idxLThigh >= 0 && idxRThigh >= 0)
+                    {
+                        Vector3 lPos = bindposes[idxLThigh].inverse.MultiplyPoint3x4(Vector3.zero);
+                        Vector3 rPos = bindposes[idxRThigh].inverse.MultiplyPoint3x4(Vector3.zero);
+                        Vector3 lr = rPos - lPos;
+                        if (lr.sqrMagnitude > 0.0001f)
+                        {
+                            axisRight = lr.normalized;
+                            axisForward = Vector3.Cross(axisRight, axisUp).normalized;
+                        }
+                    }
+                }
+            }
+
+            // 4. Считываем дельты донорского морфа (Genesis8Female__mine glute size / hip size)
+            Vector3[] gluteDelta = new Vector3[vCount];
+            Vector3[] dummyN = new Vector3[vCount];
+            Vector3[] dummyT = new Vector3[vCount];
+
+            int sourceShape = mesh.GetBlendShapeIndex(MorphGluteSize);
+            if (sourceShape < 0)
+            {
+                sourceShape = mesh.GetBlendShapeIndex(MorphHipSize);
+            }
+
+            if (sourceShape >= 0)
+            {
+                int frame = mesh.GetBlendShapeFrameCount(sourceShape) - 1;
+                mesh.GetBlendShapeFrameVertices(sourceShape, frame, gluteDelta, dummyN, dummyT);
+            }
+
+            Vector3[] lUp = new Vector3[vCount];
+            Vector3[] lSide = new Vector3[vCount];
+            Vector3[] rUp = new Vector3[vCount];
+            Vector3[] rSide = new Vector3[vCount];
+
+            int leftVerts = 0;
+            int rightVerts = 0;
+
+            Vector3 upDir = new Vector3(0f, MaxVerticalDisplacement, -MaxBackDisplacement);
+            Vector3 sideDirL = (-axisRight * MaxLateralDisplacement) + new Vector3(0f, MaxVerticalDisplacement * 0.25f, MaxBackDisplacement * 0.6f);
+            Vector3 sideDirR = (axisRight * MaxLateralDisplacement) + new Vector3(0f, MaxVerticalDisplacement * 0.25f, MaxBackDisplacement * 0.6f);
+
+            for (int i = 0; i < vCount; i++)
+            {
+                Vector3 rel = bindVerts[i] - pelvisOrigin;
+                float x = Vector3.Dot(rel, axisRight);
+
+                float weight = 0f;
+                if (sourceShape >= 0)
+                {
+                    float mag = gluteDelta[i].magnitude;
+                    if (mag > 0.0005f)
+                    {
+                        weight = Mathf.Clamp01(mag / 0.025f);
+                    }
+                }
+                else
+                {
+                    float y = Vector3.Dot(rel, axisUp);
+                    float z = rel.z;
+                    Vector3 center = new Vector3(x < 0f ? -0.085f : 0.085f, -0.04f, -0.09f);
+                    float d = Vector3.Distance(new Vector3(x, y, z), center);
+                    if (d < 0.14f)
+                    {
+                        float t = 1f - (d / 0.14f);
+                        weight = t * t * (3f - 2f * t);
+                    }
+                }
+
+                if (weight <= 0.001f) continue;
+
+                float centerMask = Mathf.SmoothStep(0.004f, 0.028f, Mathf.Abs(x));
+                float finalW = weight * centerMask;
+                if (finalW <= 0.001f) continue;
+
+                Vector3 upDisp = upDir * finalW;
+
+                if (x < 0f)
+                {
+                    lUp[i] = upDisp;
+                    lSide[i] = sideDirL * finalW;
+                    leftVerts++;
+                }
+                else
+                {
+                    rUp[i] = upDisp;
+                    rSide[i] = sideDirR * finalW;
+                    rightVerts++;
+                }
+            }
+
+            Vector3[] zeroNormals = new Vector3[vCount];
+            Vector3[] zeroTangents = new Vector3[vCount];
+
+            // Строго по ОДНОМУ фрейму (100f) на каждый блендшейп — так же, как в первой рабочей версии!
+            mesh.AddBlendShapeFrame(ShapeLUpDown, 100f, lUp, zeroNormals, zeroTangents);
+            mesh.AddBlendShapeFrame(ShapeLSide, 100f, lSide, zeroNormals, zeroTangents);
+            mesh.AddBlendShapeFrame(ShapeRUpDown, 100f, rUp, zeroNormals, zeroTangents);
+            mesh.AddBlendShapeFrame(ShapeRSide, 100f, rSide, zeroNormals, zeroTangents);
+            mesh.UploadMeshData(false);
+
+            string foundName = sourceShape >= 0 ? mesh.GetBlendShapeName(sourceShape) : "NONE";
+            LivingCompanionsPlugin.Log?.LogInfo(
+                $"[ButtockJiggle] Built 4 single-frame BindPose morphs on '{mesh.name}' (donor='{foundName}', L_verts={leftVerts}, R_verts={rightVerts})."
+            );
+        }
+
+        private static void AccumulateMatrix(ref Matrix4x4 target, ref Matrix4x4 source, float weight)
+        {
+            target.m00 += source.m00 * weight; target.m01 += source.m01 * weight; target.m02 += source.m02 * weight; target.m03 += source.m03 * weight;
+            target.m10 += source.m10 * weight; target.m11 += source.m11 * weight; target.m12 += source.m12 * weight; target.m13 += source.m13 * weight;
+            target.m20 += source.m20 * weight; target.m21 += source.m21 * weight; target.m22 += source.m22 * weight; target.m23 += source.m23 * weight;
+            target.m30 += source.m30 * weight; target.m31 += source.m31 * weight; target.m32 += source.m32 * weight; target.m33 += source.m33 * weight;
+        }
+    }
+
 }
 </file>
 
@@ -7232,6 +7378,7 @@ namespace LivingCompanions.Somatic.Emotions
     <Compile Include="Somatic\Physics\BreastGravityAddon.cs" />
     <Compile Include="Somatic\Physics\BreastPhysicsModule.cs" />
     <Compile Include="Somatic\Physics\ButtockJiggleModule.cs" />
+    <Compile Include="Somatic\Physics\CurvaceousBridge.cs" />
     <Compile Include="Somatic\Physics\LoveInteractionInterpreter.cs" />
     <Compile Include="Somatic\Visuals\BarkLocalization.cs" />
     <Compile Include="Somatic\Visuals\EmotionAudioController.cs" />
@@ -7252,193 +7399,6 @@ namespace LivingCompanions.Somatic.Emotions
 copy /Y "$(TargetDir)$(TargetName).*" "C:\Program Files (x86)\Steam\steamapps\common\She Will Punish Them\BepInEx\plugins\LivingCompanions\"</PostBuildEvent>
   </PropertyGroup>
 </Project>
-</file>
-
-<file path="LivingCompanions/Core/LivingCompanionsPlugin.cs">
-using System;
-using System.Collections;
-using System.Collections.Generic;
-using System.IO;
-using System.Reflection;
-using BepInEx;
-using BepInEx.Logging;
-using HarmonyLib;
-using LivingCompanions.CastleLife;
-using LivingCompanions.Interactions;
-using LivingCompanions.Somatic.Physics;
-using LivingCompanions.Somatic.Visuals;
-using UnityEngine;
-using UnityEngine.SceneManagement;
-
-namespace LivingCompanions.Core
-{
-    [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-    [BepInDependency("com.lorifel007.furnitureanimations", BepInDependency.DependencyFlags.HardDependency)]
-    [BepInDependency("aedenthorn.Tattoos", BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInProcess("She Will Punish Them.exe")]
-    public class LivingCompanionsPlugin : BaseUnityPlugin
-    {
-        public const string PluginGuid = "com.lorifel007.livingcompanions";
-        public const string PluginName = "Living Companions";
-        public const string PluginVersion = "0.3.2";
-
-        public static LivingCompanionsPlugin Instance { get; private set; }
-        public static ManualLogSource Log { get; private set; }
-        public static string ModDirectory { get; private set; }
-
-        private Harmony _harmony;
-
-        public struct SavedEmotionState
-        {
-            public float Embarrassment;
-            public float Arousal;
-        }
-
-        public static readonly Dictionary<string, SavedEmotionState> EmotionMemory =
-            new Dictionary<string, SavedEmotionState>();
-
-        public static Texture2D BlushTexture;
-        public static Texture2D BodyBlushTopTexture;
-        public static Texture2D BodyBlushBottomTexture;
-        public static Texture2D BodyBlushBothTexture;
-
-        private void Awake()
-        {
-            Instance = this;
-            Log = Logger;
-            ModDirectory = Path.GetDirectoryName(Info.Location) ?? Paths.PluginPath;
-
-            Log.LogInfo($"[{PluginName}] Initializing v{PluginVersion} from '{ModDirectory}'...");
-
-            try
-            {
-                ModConfig.Initialize(Config);
-                LoadAssets();
-
-                _harmony = new Harmony(PluginGuid);
-                foreach (var type in Assembly.GetExecutingAssembly().GetTypes())
-                {
-                    if (type.GetCustomAttributes(typeof(HarmonyPatch), true).Length > 0)
-                    {
-                        try
-                        {
-                            _harmony.CreateClassProcessor(type).Patch();
-                        }
-                        catch (Exception patchEx)
-                        {
-                            Log.LogWarning($"[Harmony] Skipped patch {type.FullName}: {patchEx.Message}");
-                        }
-                    }
-                }
-
-                LoveInteractionInterpreter.Initialize();
-                ButtockJiggleModule.Initialize();
-                BreastPhysicsModule.InitializeKinematicReactions();
-
-                BarkLocalization.Initialize(ModDirectory);
-
-                gameObject.AddComponent<FloatingBarkManager>();
-                gameObject.AddComponent<RoleplayMenuUI>();
-                gameObject.AddComponent<CarryManager>();
-                gameObject.AddComponent<LateBreastPhysicsRunner>();
-
-                SceneManager.sceneLoaded += OnSceneLoaded;
-
-                Log.LogInfo($"[{PluginName}] Successfully loaded and initialized!");
-            }
-            catch (Exception ex)
-            {
-                Log.LogError($"[{PluginName}] Failed to initialize: {ex.Message}\n{ex.StackTrace}");
-            }
-        }
-
-        private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, LoadSceneMode mode)
-        {
-            StartCoroutine(RecordEntryAfterLoad());
-        }
-
-        private void LoadAssets()
-        {
-            string texturesFolder = Path.Combine(ModDirectory, "textures");
-            string posesFolder = Path.Combine(ModDirectory, "poses");
-
-            if (!Directory.Exists(texturesFolder))
-                Directory.CreateDirectory(texturesFolder);
-
-            BlushTexture = LoadTextureAsset(texturesFolder, "face_blush.png", isRequired: true);
-            BodyBlushTopTexture = LoadTextureAsset(texturesFolder, "body_blush_top.png", isRequired: false);
-            BodyBlushBottomTexture = LoadTextureAsset(texturesFolder, "body_blush_bottom.png", isRequired: false);
-            BodyBlushBothTexture = LoadTextureAsset(texturesFolder, "body_blush_both.png", isRequired: false);
-
-            // PoseLoader.LoadAllCoverPoses(posesFolder);
-            var coverNames = CompanionPoseOverlay.GetPoseNamesByPrefix("enf_cover-");
-            if (coverNames != null)
-            {
-                for (int i = 0; i < coverNames.Count; i++)
-                {
-                    CompanionPoseOverlay.LoadPose(coverNames[i]);
-                }
-            }
-            EmotionVfxAssets.LoadAll(ModDirectory);
-        }
-
-        private Texture2D LoadTextureAsset(string texturesFolder, string fileName, bool isRequired)
-        {
-            string fullPath = Path.Combine(texturesFolder, fileName);
-            if (File.Exists(fullPath))
-            {
-                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                tex.LoadImage(File.ReadAllBytes(fullPath));
-                Log.LogInfo($"[{PluginName}] Successfully loaded {fileName} from: {fullPath}");
-                return tex;
-            }
-
-            if (isRequired)
-                Log.LogWarning($"[{PluginName}] {fileName} not found at: {fullPath}");
-            else
-                Log.LogInfo($"[{PluginName}] Optional texture {fileName} not found at: {fullPath}");
-
-            return null;
-        }
-
-        private IEnumerator RecordEntryAfterLoad()
-        {
-            yield return null;
-            yield return new WaitForSeconds(0.15f);
-            if (Player.code != null)
-            {
-                FollowManager.RecordLocationEntry(Player.code.transform.position, Player.code.transform.rotation);
-            }
-        }
-
-        private void Update()
-        {
-            if (Input.GetKeyDown(ModConfig.ToggleDebugKey.Value))
-            {
-                ModConfig.ShowDebugOverlay.Value = !ModConfig.ShowDebugOverlay.Value;
-                Log.LogInfo($"[{PluginName}] Debug overlay toggled: {ModConfig.ShowDebugOverlay.Value}");
-            }
-
-            FollowManager.UpdatePlayerEntry();
-        }
-
-        [DefaultExecutionOrder(20000)]
-        public class LateBreastPhysicsRunner : MonoBehaviour
-        {
-            private void LateUpdate()
-            {
-                BreastPhysicsModule.UpdatePerFrame();
-            }
-        }
-
-        private void OnDestroy()
-        {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
-            ButtockJiggleModule.Shutdown();
-            _harmony?.UnpatchSelf();
-        }
-    }
-}
 </file>
 
 <file path="LivingCompanions/Interactions/CarryManager.cs">
@@ -7905,6 +7865,194 @@ namespace LivingCompanions.Interactions
             }
         }
 
+    }
+}
+</file>
+
+<file path="LivingCompanions/Core/LivingCompanionsPlugin.cs">
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Logging;
+using HarmonyLib;
+using LivingCompanions.CastleLife;
+using LivingCompanions.Interactions;
+using LivingCompanions.Somatic.Physics;
+using LivingCompanions.Somatic.Visuals;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace LivingCompanions.Core
+{
+    [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
+    [BepInDependency("com.lorifel007.furnitureanimations", BepInDependency.DependencyFlags.HardDependency)]
+    [BepInDependency("aedenthorn.Tattoos", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("curvilinea.curvaceous", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInProcess("She Will Punish Them.exe")]
+    public class LivingCompanionsPlugin : BaseUnityPlugin
+    {
+        public const string PluginGuid = "com.lorifel007.livingcompanions";
+        public const string PluginName = "Living Companions";
+        public const string PluginVersion = "0.3.3";
+
+        public static LivingCompanionsPlugin Instance { get; private set; }
+        public static ManualLogSource Log { get; private set; }
+        public static string ModDirectory { get; private set; }
+
+        private Harmony _harmony;
+
+        public struct SavedEmotionState
+        {
+            public float Embarrassment;
+            public float Arousal;
+        }
+
+        public static readonly Dictionary<string, SavedEmotionState> EmotionMemory =
+            new Dictionary<string, SavedEmotionState>();
+
+        public static Texture2D BlushTexture;
+        public static Texture2D BodyBlushTopTexture;
+        public static Texture2D BodyBlushBottomTexture;
+        public static Texture2D BodyBlushBothTexture;
+
+        private void Awake()
+        {
+            Instance = this;
+            Log = Logger;
+            ModDirectory = Path.GetDirectoryName(Info.Location) ?? Paths.PluginPath;
+
+            Log.LogInfo($"[{PluginName}] Initializing v{PluginVersion} from '{ModDirectory}'...");
+
+            try
+            {
+                ModConfig.Initialize(Config);
+                LoadAssets();
+
+                _harmony = new Harmony(PluginGuid);
+                foreach (var type in Assembly.GetExecutingAssembly().GetTypes())
+                {
+                    if (type.GetCustomAttributes(typeof(HarmonyPatch), true).Length > 0)
+                    {
+                        try
+                        {
+                            _harmony.CreateClassProcessor(type).Patch();
+                        }
+                        catch (Exception patchEx)
+                        {
+                            Log.LogWarning($"[Harmony] Skipped patch {type.FullName}: {patchEx.Message}");
+                        }
+                    }
+                }
+
+                LoveInteractionInterpreter.Initialize();
+                ButtockJiggleModule.Initialize();
+                BreastPhysicsModule.InitializeKinematicReactions();
+
+                BarkLocalization.Initialize(ModDirectory);
+
+                gameObject.AddComponent<FloatingBarkManager>();
+                gameObject.AddComponent<RoleplayMenuUI>();
+                gameObject.AddComponent<CarryManager>();
+                gameObject.AddComponent<LateBreastPhysicsRunner>();
+
+                SceneManager.sceneLoaded += OnSceneLoaded;
+
+                Log.LogInfo($"[{PluginName}] Successfully loaded and initialized!");
+            }
+            catch (Exception ex)
+            {
+                Log.LogError($"[{PluginName}] Failed to initialize: {ex.Message}\n{ex.StackTrace}");
+            }
+        }
+
+        private void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, LoadSceneMode mode)
+        {
+            StartCoroutine(RecordEntryAfterLoad());
+        }
+
+        private void LoadAssets()
+        {
+            string texturesFolder = Path.Combine(ModDirectory, "textures");
+            string posesFolder = Path.Combine(ModDirectory, "poses");
+
+            if (!Directory.Exists(texturesFolder))
+                Directory.CreateDirectory(texturesFolder);
+
+            BlushTexture = LoadTextureAsset(texturesFolder, "face_blush.png", isRequired: true);
+            BodyBlushTopTexture = LoadTextureAsset(texturesFolder, "body_blush_top.png", isRequired: false);
+            BodyBlushBottomTexture = LoadTextureAsset(texturesFolder, "body_blush_bottom.png", isRequired: false);
+            BodyBlushBothTexture = LoadTextureAsset(texturesFolder, "body_blush_both.png", isRequired: false);
+
+            // PoseLoader.LoadAllCoverPoses(posesFolder);
+            var coverNames = CompanionPoseOverlay.GetPoseNamesByPrefix("enf_cover-");
+            if (coverNames != null)
+            {
+                for (int i = 0; i < coverNames.Count; i++)
+                {
+                    CompanionPoseOverlay.LoadPose(coverNames[i]);
+                }
+            }
+            EmotionVfxAssets.LoadAll(ModDirectory);
+        }
+
+        private Texture2D LoadTextureAsset(string texturesFolder, string fileName, bool isRequired)
+        {
+            string fullPath = Path.Combine(texturesFolder, fileName);
+            if (File.Exists(fullPath))
+            {
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                tex.LoadImage(File.ReadAllBytes(fullPath));
+                Log.LogInfo($"[{PluginName}] Successfully loaded {fileName} from: {fullPath}");
+                return tex;
+            }
+
+            if (isRequired)
+                Log.LogWarning($"[{PluginName}] {fileName} not found at: {fullPath}");
+            else
+                Log.LogInfo($"[{PluginName}] Optional texture {fileName} not found at: {fullPath}");
+
+            return null;
+        }
+
+        private IEnumerator RecordEntryAfterLoad()
+        {
+            yield return null;
+            yield return new WaitForSeconds(0.15f);
+            if (Player.code != null)
+            {
+                FollowManager.RecordLocationEntry(Player.code.transform.position, Player.code.transform.rotation);
+            }
+        }
+
+        private void Update()
+        {
+            if (Input.GetKeyDown(ModConfig.ToggleDebugKey.Value))
+            {
+                ModConfig.ShowDebugOverlay.Value = !ModConfig.ShowDebugOverlay.Value;
+                Log.LogInfo($"[{PluginName}] Debug overlay toggled: {ModConfig.ShowDebugOverlay.Value}");
+            }
+
+            FollowManager.UpdatePlayerEntry();
+        }
+
+        [DefaultExecutionOrder(20000)]
+        public class LateBreastPhysicsRunner : MonoBehaviour
+        {
+            private void LateUpdate()
+            {
+                BreastPhysicsModule.UpdatePerFrame();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            ButtockJiggleModule.Shutdown();
+            _harmony?.UnpatchSelf();
+        }
     }
 }
 </file>

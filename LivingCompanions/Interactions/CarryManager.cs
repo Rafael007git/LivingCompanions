@@ -1,12 +1,14 @@
-﻿using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.AI;
-using HarmonyLib;
-using System.IO;
+﻿using FurnitureAnimations;
 using FurnitureAnimationsMod;
+using HarmonyLib;
+using LivingCompanions.CastleLife;
 using LivingCompanions.Core;
 using LivingCompanions.Somatic.Emotions;
-using LivingCompanions.CastleLife;
+using LivingCompanions.Somatic.Visuals;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.AI;
 
 namespace LivingCompanions.Interactions
 {
@@ -109,6 +111,9 @@ namespace LivingCompanions.Interactions
             if (IsCarrying || companion == null || Player.code == null)
                 return false;
 
+            if (companion.interactingObject != null || LoveKinematicBridge.IsFurnitureLocked(companion))
+                return false;
+
             Transform playerRoot = Player.code.transform;
             var playerOverlay = playerRoot.GetComponent<CompanionPoseOverlay>() ?? playerRoot.gameObject.AddComponent<CompanionPoseOverlay>();
             var playerBones = playerOverlay.GetBoneMap();
@@ -171,6 +176,10 @@ namespace LivingCompanions.Interactions
                     _disabledColliders.Add(col);
                 }
             }
+
+            var wanderTracker = companion.GetComponent<CastleWanderTracker>();
+            if (wanderTracker != null)
+                wanderTracker.ResetWanderState(isCarried: true);
 
             // 2. Корректируем AI/эмоции из CompanionEmotionsMod
             ToggleCompanionEmotionsScripts(companion, false);
@@ -247,7 +256,13 @@ namespace LivingCompanions.Interactions
                 }
             }
 
-            LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Игрок взял на руки компаньонку: {companion.name} в точке {playerRoot.position}");
+            string startBark = BarkLocalization.GetRandom("carry_start", companion);
+            if (!string.IsNullOrEmpty(startBark))
+            {
+                FloatingBarkManager.ShowBark(companion.transform, startBark, isCompanion: true, duration: 3.4f, delay: 0.15f);
+            }
+
+            LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Player picked up companion: {companion.name} at point {playerRoot.position}");
             return true;
         }
 
@@ -255,6 +270,7 @@ namespace LivingCompanions.Interactions
         {
             if (!IsCarrying) return;
 
+            CharacterCustomization droppedCompanion = _carriedCompanion;
             Transform p = Player.code != null ? Player.code.transform : null;
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 0. Start StopCarry: Player={p?.position}");
 
@@ -316,6 +332,16 @@ namespace LivingCompanions.Interactions
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 3. After NativeCompanion.enabled: Player={p?.position}");
 
             ToggleCompanionEmotionsScripts(_carriedCompanion, true);
+            var wanderTracker = droppedCompanion.GetComponent<CastleWanderTracker>();
+            if (wanderTracker != null)
+                wanderTracker.ResetWanderState(isCarried: false);
+
+            string endBark = BarkLocalization.GetRandom("carry_end", droppedCompanion);
+            if (!string.IsNullOrEmpty(endBark))
+            {
+                FloatingBarkManager.ShowBark(droppedCompanion.transform, endBark, isCompanion: true, duration: 3.2f, delay: 0.15f);
+            }
+
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 4. After EmotionsScripts: Player={p?.position}");
 
             _carriedCompanion = null;
@@ -384,7 +410,11 @@ namespace LivingCompanions.Interactions
 
             ToggleCompanionEmotionsScripts(companion, true);
 
-            LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Компаньонка {companion.name} передана на мебель: {(furniture != null ? furniture.name : "null")}");
+            var wanderTracker = companion.GetComponent<CastleWanderTracker>();
+            if (wanderTracker != null)
+                wanderTracker.ResetWanderState(isCarried: false);
+
+            LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Companion {companion.name} was placed on furniture: {(furniture != null ? furniture.name : "null")}");
 
             _carriedCompanion = null;
             _attachAnchor = null;
@@ -417,8 +447,8 @@ namespace LivingCompanions.Interactions
         public static class PlayerWalkMovePatch
         {
             private const float CarryWalkSpeed = 0.50f;
-            private const float CarryFastWalkSpeed = 0.75f;
-            private const float CarryFastWalkStaminaDrain = 125.0f;
+            private const float CarryFastWalkSpeed = 0.85f;
+            private const float CarryFastWalkStaminaDrain = 100.0f;
 
             [HarmonyPrefix]
             public static void Prefix(ThirdPersonCharacter __instance, ref Vector3 move, ref bool crouch, ref bool jump)

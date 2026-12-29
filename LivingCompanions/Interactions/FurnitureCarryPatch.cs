@@ -124,4 +124,19 @@ namespace LivingCompanions.Interactions
             }
         }
     }
+
+    // 4. Не даём переносимой компаньонке прилипнуть к мебели через ванильный триггер во время переноски
+    [HarmonyPatch(typeof(Furniture), nameof(Furniture.InteractWithOnlyPoses))]
+    public static class FurnitureInteractOnlyPosesCarryPatch
+    {
+        [HarmonyPrefix]
+        public static bool Prefix(CharacterCustomization customization)
+        {
+            if (customization != null && CarryManager.CarriedCompanion == customization)
+                return false;
+
+            return true;
+        }
+    }
+
 }

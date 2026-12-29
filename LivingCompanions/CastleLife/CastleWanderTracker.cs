@@ -37,6 +37,17 @@ namespace LivingCompanions.CastleLife
             _routineTimer = 5f;
         }
 
+        public void ResetWanderState(bool isCarried = false)
+        {
+            _targetFurniture = null;
+            _activeFurniture = null;
+            _isUsingFurniture = false;
+            _extendedForAudio = false;
+            _standUpDelayTimer = 0f;
+            _routineTimer = 10f;
+            DebugStatus = isCarried ? "Enjoying her ride" : $"Idle (Next:{_routineTimer:F0}s)";
+        }
+
         public void Tick(float deltaTime)
         {
             if (_companion == null || _agent == null || _customization == null) return;

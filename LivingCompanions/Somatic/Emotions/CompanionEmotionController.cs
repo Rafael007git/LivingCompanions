@@ -300,7 +300,7 @@ namespace LivingCompanions.Somatic.Emotions
             float targetWeight = _isCoveringSelf ? 1.0f : 0.0f;
             _coverBlendWeight = Mathf.MoveTowards(_coverBlendWeight, targetWeight, 2.0f * dt);
 
-            if (_wanderTracker != null && (ModConfig.EnableCastleLifeFix == null || ModConfig.EnableCastleLifeFix.Value) &&
+            if (!IsCarried && _wanderTracker != null && (ModConfig.EnableCastleLifeFix == null || ModConfig.EnableCastleLifeFix.Value) &&
                 Global.code != null && !Global.code.onGUI && Global.code.curlocation != null && Global.code.curlocation.locationType == LocationType.home)
             {
                 _wanderTracker.Tick(Time.deltaTime);
