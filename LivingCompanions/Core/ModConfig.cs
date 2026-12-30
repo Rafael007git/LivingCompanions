@@ -15,7 +15,9 @@ namespace LivingCompanions.Core
 		public static ConfigEntry<bool> IncludePlayerCharacter;
 		public static ConfigEntry<bool> ShowDebugOverlay;
 		public static ConfigEntry<KeyCode> ToggleDebugKey;
-		public static ConfigEntry<float> BaseGainSpeed;
+        public static ConfigEntry<float> MaleToplessArousalBonus;
+        public static ConfigEntry<float> MaleBottomlessEmbarrassmentBonus;
+        public static ConfigEntry<float> BaseGainSpeed;
 		public static ConfigEntry<float> BaseDecaySpeed;
 		public static ConfigEntry<bool> EnableCastleLifeFix;
 		public static ConfigEntry<float> MinRoutineInterval;
@@ -98,8 +100,12 @@ namespace LivingCompanions.Core
 				"Show the diagnostic emotion overlay above companions.");
 			ToggleDebugKey = config.Bind("Debug Settings", "Toggle Overlay Key", KeyCode.F8,
 				"Key to toggle the debug overlay on/off.");
+            MaleToplessArousalBonus = config.Bind("Balance Settings", "Male Topless Target Arousal Bonus", 10f,
+				"Target Arousal bonus added when a companion sees a topless male player within 10m.");
+            MaleBottomlessEmbarrassmentBonus = config.Bind("Balance Settings", "Male Bottomless Target Embarrassment Bonus", 25f,
+                "Target Embarrassment bonus added when a companion sees a bottomless male player within 10m.");
 
-			BaseGainSpeed = config.Bind("Balance Settings", "Base Gain Speed", 25f,
+            BaseGainSpeed = config.Bind("Balance Settings", "Base Gain Speed", 25f,
 				"Base speed of embarrassment increase per second.");
 			BaseDecaySpeed = config.Bind("Balance Settings", "Base Decay Speed", 15f,
 				"Base speed of embarrassment decrease per second.");

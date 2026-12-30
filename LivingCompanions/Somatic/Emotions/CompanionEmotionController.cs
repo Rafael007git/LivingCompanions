@@ -15,6 +15,7 @@ namespace LivingCompanions.Somatic.Emotions
         public float Embarrassment { get; private set; }
         public float TargetEmbarrassment { get; private set; }
         public float Arousal { get; private set; }
+        public float TargetArousal { get; private set; }
         public float Pain { get; private set; }
         private float _painDecayDelay;
 
@@ -264,9 +265,9 @@ namespace LivingCompanions.Somatic.Emotions
 
             Embarrassment = Mathf.MoveTowards(Embarrassment, effectiveTargetEmb, embSpeed * dt);
 
-            // Экспоненциальное затухание Arousal: формирует естественное плато для каждой интенсивности стимула
-            float arousalDecayRate = Mathf.Max(0.4f, Arousal * 0.06f);
-            Arousal = Mathf.MoveTowards(Arousal, 0f, arousalDecayRate * dt);
+            // Экспоненциальное затухание Arousal к TargetArousal: формирует естественное плато
+            float arousalDecayRate = Mathf.Max(0.4f, Mathf.Abs(Arousal - TargetArousal) * 0.06f);
+            Arousal = Mathf.MoveTowards(Arousal, TargetArousal, arousalDecayRate * dt);
 
             // Экспоненциальное затухание Pain (после короткой задержки удержания пика)
             if (_painDecayDelay > 0f)
@@ -727,6 +728,19 @@ namespace LivingCompanions.Somatic.Emotions
 
         private void EvaluateSensors()
         {
+            // --- MALE CHARACTER CHECK ---
+            if (MaleBridge.IsMale(_customization))
+            {
+                _isTopNaked = false;
+                _isBottomNaked = false;
+                _braHidesPanties = false;
+                _isLookedAtByCamera = false;
+                _canSeeCamera = false;
+                TargetEmbarrassment = 0f;
+                TargetArousal = 0f;
+                return;
+            }
+
             // --- UNIFIED CLOTHING STATE ---
             var clothes = ClothingStateCache.GetState(_customization);
             _isTopNaked = !clothes.IsChestCovered;
@@ -761,6 +775,8 @@ namespace LivingCompanions.Somatic.Emotions
 
             // --- TARGET CALCULATION ---
             float target = 0f;
+            float targetArousal = 0f;
+
             if (_isTopNaked) target += 35f;
             if (_isBottomNaked) target += 40f;
 
@@ -769,7 +785,41 @@ namespace LivingCompanions.Somatic.Emotions
                 target += _canSeeCamera ? 35f : 5f;
             }
 
+            // --- MALE PLAYER EXPOSURE OBSERVATION (10m, FRONT HEMISPHERE) ---
+            bool isSelfPlayer = _customization != null && _customization._Player != null;
+            if (!isSelfPlayer && Player.code != null && Player.code.customization != null)
+            {
+                CharacterCustomization playerCc = Player.code.customization;
+                Vector3 observerPos = _headBone != null ? _headBone.position : (transform.position + Vector3.up * 1.55f);
+                Vector3 playerPos = Player.code.transform.position + Vector3.up * 1.1f;
+
+                Vector3 toPlayer = playerPos - observerPos;
+                float dist = toPlayer.magnitude;
+
+                if (dist > 0.1f && dist <= 10.0f)
+                {
+                    Vector3 forward = _headBone != null ? _headBone.forward : transform.forward;
+                    if (Vector3.Dot(forward, toPlayer.normalized) > 0f)
+                    {
+                        float distFactor = Mathf.Lerp(1.0f, 0.35f, Mathf.InverseLerp(2.5f, 10.0f, dist));
+
+                        if (MaleBridge.IsMaleTopless(playerCc))
+                        {
+                            float bonus = ModConfig.MaleToplessArousalBonus != null ? ModConfig.MaleToplessArousalBonus.Value : 10f;
+                            targetArousal += bonus * distFactor;
+                        }
+
+                        if (MaleBridge.IsMaleBottomless(playerCc))
+                        {
+                            float bonus = ModConfig.MaleBottomlessEmbarrassmentBonus != null ? ModConfig.MaleBottomlessEmbarrassmentBonus.Value : 25f;
+                            target += bonus * distFactor;
+                        }
+                    }
+                }
+            }
+
             TargetEmbarrassment = Mathf.Clamp(target, 0f, 100f);
+            TargetArousal = Mathf.Clamp(targetArousal, 0f, 100f);
         }
 
         private string GetCharacterKey()

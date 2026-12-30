@@ -19,12 +19,13 @@ namespace LivingCompanions.Core
     [BepInDependency("com.lorifel007.furnitureanimations", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("aedenthorn.Tattoos", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("curvilinea.curvaceous", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("curvilinea.incubusplus", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInProcess("She Will Punish Them.exe")]
     public class LivingCompanionsPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.lorifel007.livingcompanions";
         public const string PluginName = "Living Companions";
-        public const string PluginVersion = "0.3.4";
+        public const string PluginVersion = "0.3.5";
 
         public static LivingCompanionsPlugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }
