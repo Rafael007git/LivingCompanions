@@ -86,9 +86,9 @@ namespace LivingCompanions.Core
 				"Hotkey to open the companion interaction menu or put down a carried companion.");
 			GrabDistance = config.Bind("Controls", "GrabDistance", 2.0f,
 				"Maximum interaction distance (within arm's reach) to target a companion.");
-			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(0.00f, 0.00f, 0.02f),
+			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(-0.11f, -0.05f, 0.05f),
 				"Local position offset of the carried companion relative to the carrier's chestUpper bone.");
-			CarryLocalRotOffset = config.Bind("CarryOffsets", "LocalRotationOffset", new Vector3(0.00f, 0.00f, -1.00f),
+			CarryLocalRotOffset = config.Bind("CarryOffsets", "LocalRotationOffset", new Vector3(12.00f, 0.00f, -19.00f),
 				"Local rotation offset of the carried companion relative to the carrier's chestUpper bone (in degrees).");
 
 			// General & Castle AI
@@ -110,9 +110,9 @@ namespace LivingCompanions.Core
 			BaseDecaySpeed = config.Bind("Balance Settings", "Base Decay Speed", 15f,
 				"Base speed of embarrassment decrease per second.");
 
-			MinRoutineInterval = config.Bind("Castle AI Settings", "Min Routine Interval", 60f,
+			MinRoutineInterval = config.Bind("Castle AI Settings", "Min Routine Interval", 10f,
 				"Minimum time in seconds before a companion changes her activity or furniture in the castle.");
-			MaxRoutineInterval = config.Bind("Castle AI Settings", "Max Routine Interval", 180f,
+			MaxRoutineInterval = config.Bind("Castle AI Settings", "Max Routine Interval", 40f,
 				"Maximum time in seconds before a companion changes her activity or furniture in the castle.");
 
 			// Skin Visual Settings
@@ -162,13 +162,13 @@ namespace LivingCompanions.Core
 				"Crimson color multiplier applied to hearts during Peak Arousal.");
 
 			// Audio Settings
-			EnableArousalMoans = config.Bind("Audio Settings", "Enable Arousal Breathing & Moans", false,
+			EnableArousalMoans = config.Bind("Audio Settings", "Enable Arousal Breathing & Moans", true,
 				"Enable continuous breathing and soft moan audio clips driven by character Arousal (disabled by default).");
 			
 			// Breast Physics
 			EnableBreastPhysics = config.Bind("Breast Physics", "Enabled", true,
 				"Enable custom breast jiggle sliders and physics.");
-			BreastUpdateMode = config.Bind("Breast Physics", "Update Mode", 0,
+			BreastUpdateMode = config.Bind("Breast Physics", "Update Mode", 1,
 				"0 = Auto, 1 = Per Frame, 2 = Post Frame, 3 = On Physics Update");
 			BreastCaressCoupling = config.Bind("Breast Physics", "Caress Velocity Coupling", 0.35f,
 				"How strongly gentle caressing hands pull the breast Jiggle bone along (0.0 = off, 0.35 = soft, 0.8 = strong).");
@@ -182,7 +182,7 @@ namespace LivingCompanions.Core
 				"Disable built-in DuckType.Jiggle physics (for testing).");
 			GravityStrength = config.Bind("GravityAddon", "GravityStrength", 1.0f,
 				"Gravity strength multiplier (0 = off, 1 = normal).");
-			InertiaStrength = config.Bind("GravityAddon", "InertiaStrength", 0.0f,
+			InertiaStrength = config.Bind("GravityAddon", "InertiaStrength", 0.2f,
 				"Linear inertia multiplier (0 = static gravity sag only, 1 = full dynamic bounce).");
 			VerticalStiffness = config.Bind("GravityAddon", "VerticalStiffness", 180.0f,
 				"Spring stiffness for vertical bounce.");
