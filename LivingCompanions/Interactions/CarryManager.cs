@@ -181,6 +181,11 @@ namespace LivingCompanions.Interactions
             if (wanderTracker != null)
                 wanderTracker.ResetWanderState(isCarried: true);
 
+            if (_nativeCompanionScript != null && FollowManager.IsCalling(_nativeCompanionScript))
+            {
+                FollowManager.RemoveCompanion(_nativeCompanionScript);
+            }
+
             // 2. Корректируем AI/эмоции из CompanionEmotionsMod
             ToggleCompanionEmotionsScripts(companion, false);
 
@@ -188,11 +193,6 @@ namespace LivingCompanions.Interactions
             _companionAnimator = companion.GetComponentInChildren<Animator>();
 
             UpdateCarriedTransform();
-
-            // Гарантируем, что кинематический трекинг LoveKinematic АКТИВЕН во время переноски
-            /* CharacterCustomization playerCc = playerRoot.GetComponent<CharacterCustomization>();
-            if (playerCc != null) FurnitureAnimAPI.SetKinematicTracking(playerCc, true);
-            FurnitureAnimAPI.SetKinematicTracking(companion, true); */
 
             // 4. Запускаем позу/анимацию "меня несут" на компаньонке (приоритет у .json клипа из Animation Studio)
             string carriedJsonPath = FindJsonPosePath("carried_ots-01");
@@ -418,6 +418,11 @@ namespace LivingCompanions.Interactions
             var wanderTracker = companion.GetComponent<CastleWanderTracker>();
             if (wanderTracker != null)
                 wanderTracker.ResetWanderState(isCarried: false);
+
+            if (_nativeCompanionScript != null)
+            {
+                FollowManager.RemoveCompanion(_nativeCompanionScript);
+            }
 
             LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Companion {companion.name} was placed on furniture: {(furniture != null ? furniture.name : "null")}");
 

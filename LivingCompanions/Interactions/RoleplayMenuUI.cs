@@ -134,11 +134,6 @@ namespace LivingCompanions.Interactions
 
                 if (target != null)
                 {
-                    Companion comp = target.GetComponent<Companion>();
-                    if (comp != null)
-                    {
-                        FollowManager.StopFollowing(comp);
-                    }
                     CarryManager.Instance.StartCarry(target);
                 }
             });

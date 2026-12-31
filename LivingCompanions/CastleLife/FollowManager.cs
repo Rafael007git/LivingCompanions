@@ -1,11 +1,12 @@
 ﻿using FurnitureAnimations;
 using FurnitureAnimationsMod;
 using HarmonyLib;
+using LivingCompanions.Core;
+using LivingCompanions.Interactions;
+using LivingCompanions.Somatic.Visuals;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using LivingCompanions.Core;
-using LivingCompanions.Somatic.Visuals;
 
 namespace LivingCompanions.CastleLife
 {
@@ -78,6 +79,9 @@ namespace LivingCompanions.CastleLife
 
             CharacterCustomization cc = comp.GetComponent<CharacterCustomization>();
             if (cc == null || !cc.enabled || !comp.gameObject.activeInHierarchy) return false;
+
+            // Пока спутницу несут на руках — статус Follow сохраняется на паузе
+            if (CarryManager.IsCarrying && CarryManager.CarriedCompanion == cc) return true;
 
             NavMeshAgent agent = comp.GetComponent<NavMeshAgent>();
             if (agent == null || !agent.enabled || !agent.isOnNavMesh) return false;
@@ -379,6 +383,12 @@ namespace LivingCompanions.CastleLife
             if (__instance == null || Player.code == null || !CanFollow(__instance))
             {
                 StopFollowing(__instance);
+                return;
+            }
+
+            if (CarryManager.IsCarrying && CarryManager.CarriedCompanion != null &&
+                CarryManager.CarriedCompanion.gameObject == __instance.gameObject)
+            {
                 return;
             }
 
