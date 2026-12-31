@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
+using FurnitureAnimations;
 using LivingCompanions.Core;
 using LivingCompanions.Somatic.Visuals;
 using LivingCompanions.Somatic.Physics;
@@ -962,15 +963,16 @@ namespace LivingCompanions.Somatic.Emotions
             string pantyStr = _customization.panties != null ? $"Act:{_customization.panties.gameObject.activeInHierarchy}" : "Null";
 
             string aiStr = _wanderTracker != null ? _wanderTracker.DebugStatus : "Player (No AI)";
+            string kinStr = LoveKinematicBridge.GetTrackingDebugStatus(_customization);
 
             string text = $"{gameObject.name}\n" +
                           $"Emb: {Embarrassment:F1} (Target: {TargetEmbarrassment:F0}) | Arousal: {Arousal:F1} | Pain: {Pain:F1}\n" +
                           $"Top -> Armor: {armorStr} | Bra: {braStr} => [TopNaked: {_isTopNaked}]\n" +
                           $"Bot -> Armor: {armorStr} | Panty: {pantyStr} => [BotNaked: {_isBottomNaked}]\n" +
                           $"CamLook: {_isLookedAtByCamera} | SeesCam: {_canSeeCamera} | Covering: {_isCoveringSelf}\n" +
-                          $"CastleAI: {aiStr}";
+                          $"CastleAI: {aiStr} | Kinematic: {kinStr}";
 
-            GUI.Box(new Rect(screenPos.x - 280, y - 75, 560, 118), text);
+            GUI.Box(new Rect(screenPos.x - 280, y - 80, 560, 123), text);
         }
 
     }

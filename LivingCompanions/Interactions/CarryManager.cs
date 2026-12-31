@@ -190,9 +190,9 @@ namespace LivingCompanions.Interactions
             UpdateCarriedTransform();
 
             // Гарантируем, что кинематический трекинг LoveKinematic АКТИВЕН во время переноски
-            CharacterCustomization playerCc = playerRoot.GetComponent<CharacterCustomization>();
+            /* CharacterCustomization playerCc = playerRoot.GetComponent<CharacterCustomization>();
             if (playerCc != null) FurnitureAnimAPI.SetKinematicTracking(playerCc, true);
-            FurnitureAnimAPI.SetKinematicTracking(companion, true);
+            FurnitureAnimAPI.SetKinematicTracking(companion, true); */
 
             // 4. Запускаем позу/анимацию "меня несут" на компаньонке (приоритет у .json клипа из Animation Studio)
             string carriedJsonPath = FindJsonPosePath("carried_ots-01");
@@ -227,6 +227,7 @@ namespace LivingCompanions.Interactions
 
             // 5. Запускаем позу/анимацию переноски на игроке (ТОЛЬКО верхняя часть тела)
             string carrierJsonPath = FindJsonPosePath("carrier_ots-01");
+            CharacterCustomization playerCc = playerRoot.GetComponent<CharacterCustomization>();
             if (!string.IsNullOrEmpty(carrierJsonPath) && playerCc != null)
             {
                 FurnitureAnimAPI.PlayStandaloneJsonFile(
@@ -367,6 +368,10 @@ namespace LivingCompanions.Interactions
 
             if (_playerPoseOverlay != null) _playerPoseOverlay.StopLayer("carry_carrier", fadeOutSpeed: 8.0f);
             if (_companionPoseOverlay != null) _companionPoseOverlay.StopLayer("carry_target", fadeOutSpeed: 8.0f);
+
+            CharacterCustomization playerCc = Player.code != null ? Player.code.GetComponent<CharacterCustomization>() : null;
+            if (playerCc != null) FurnitureAnimAPI.StopStandaloneJsonFile(playerCc);
+            if (companion != null) FurnitureAnimAPI.StopStandaloneJsonFile(companion);
 
             if (furniture != null)
             {

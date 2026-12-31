@@ -378,7 +378,7 @@ namespace LivingCompanions.Somatic.Physics
                 var pending = kvp.Value;
                 if (now < pending.ExpireTime) continue;
                 _flushedTargetIds.Add(kvp.Key);
-                if (pending.Target == null) continue;
+                if (pending.Target == null || IsPlayerIgnored(pending.Target)) continue;
                 var controller = pending.Target.GetComponent<CompanionEmotionController>();
                 if (controller == null) continue;
                 float clampedStrength = Mathf.Clamp01(pending.EffectiveStrength);
@@ -393,7 +393,7 @@ namespace LivingCompanions.Somatic.Physics
         }
         private static void ApplyEmotionalDelta(CharacterCustomization target, float dArousal, float dEmbarrassment)
         {
-            if (target == null) return;
+            if (target == null || IsPlayerIgnored(target)) return;
             var controller = target.GetComponent<CompanionEmotionController>();
             if (controller != null)
             {
@@ -401,5 +401,15 @@ namespace LivingCompanions.Somatic.Physics
                 controller.AddEmbarrassmentImpulse(dEmbarrassment);
             }
         }
+
+        private static bool IsPlayerIgnored(CharacterCustomization target)
+        {
+            if (target == null || target._Player == null) return false;
+            bool isFreePose = Global.code != null &&
+                              Global.code.uiFreePose != null &&
+                              Global.code.uiFreePose.gameObject.activeInHierarchy;
+            return !isFreePose;
+        }
+
     }
 }
