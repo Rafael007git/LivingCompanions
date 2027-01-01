@@ -82,8 +82,8 @@ namespace LivingCompanions.Core
 		public static void Initialize(ConfigFile config)
 		{
 			// Controls & Carry
-			InteractionKey = config.Bind("Controls", "InteractionKey", KeyCode.G,
-				"Hotkey to open the companion interaction menu or put down a carried companion.");
+			/* InteractionKey = config.Bind("Controls", "InteractionKey", KeyCode.G,
+				"Hotkey to open the companion interaction menu or put down a carried companion."); */
 			GrabDistance = config.Bind("Controls", "GrabDistance", 2.0f,
 				"Maximum interaction distance (within arm's reach) to target a companion.");
 			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(-0.11f, -0.05f, 0.05f),
@@ -105,9 +105,9 @@ namespace LivingCompanions.Core
             MaleBottomlessEmbarrassmentBonus = config.Bind("Balance Settings", "Male Bottomless Target Embarrassment Bonus", 25f,
                 "Target Embarrassment bonus added when a companion sees a bottomless male player within 10m.");
 
-            BaseGainSpeed = config.Bind("Balance Settings", "Base Gain Speed", 25f,
+            BaseGainSpeed = config.Bind("Balance Settings", "Embarrassment Gain Speed", 25f,
 				"Base speed of embarrassment increase per second.");
-			BaseDecaySpeed = config.Bind("Balance Settings", "Base Decay Speed", 15f,
+			BaseDecaySpeed = config.Bind("Balance Settings", "Embarrassment Decay Speed", 15f,
 				"Base speed of embarrassment decrease per second.");
 
 			MinRoutineInterval = config.Bind("Castle AI Settings", "Min Routine Interval", 10f,
@@ -166,9 +166,9 @@ namespace LivingCompanions.Core
 				"Enable continuous breathing and soft moan audio clips driven by character Arousal (disabled by default).");
 			
 			// Breast Physics
-			EnableBreastPhysics = config.Bind("Breast Physics", "Enabled", true,
+			EnableBreastPhysics = config.Bind("Breast Physics", "Breast Physics Enabled", true,
 				"Enable custom breast jiggle sliders and physics.");
-			BreastUpdateMode = config.Bind("Breast Physics", "Update Mode", 1,
+			BreastUpdateMode = config.Bind("Breast Physics", "Breast Physics Update Mode", 1,
 				"0 = Auto, 1 = Per Frame, 2 = Post Frame, 3 = On Physics Update");
 			BreastCaressCoupling = config.Bind("Breast Physics", "Caress Velocity Coupling", 0.35f,
 				"How strongly gentle caressing hands pull the breast Jiggle bone along (0.0 = off, 0.35 = soft, 0.8 = strong).");
@@ -176,33 +176,33 @@ namespace LivingCompanions.Core
 				"How strongly physical slaps/impacts transfer velocity to the breast Jiggle bone.");
 			
 			// Gravity Addon & Morph 74
-			EnableGravityAddon = config.Bind("GravityAddon", "EnableAddon", true,
+			EnableGravityAddon = config.Bind("GravityAddon", "Enable Gravity Addon", true,
 				"Enable custom breast gravity and linear inertia simulation.");
-			DisableVanillaJiggle = config.Bind("GravityAddon", "DisableVanillaJiggle", false,
+			DisableVanillaJiggle = config.Bind("GravityAddon", "Disable Vanilla Jiggle", false,
 				"Disable built-in DuckType.Jiggle physics (for testing).");
-			GravityStrength = config.Bind("GravityAddon", "GravityStrength", 1.0f,
+			GravityStrength = config.Bind("GravityAddon", "Gravity Strength", 1.0f,
 				"Gravity strength multiplier (0 = off, 1 = normal).");
-			InertiaStrength = config.Bind("GravityAddon", "InertiaStrength", 0.2f,
+			InertiaStrength = config.Bind("GravityAddon", "Inertia Strength", 0.2f,
 				"Linear inertia multiplier (0 = static gravity sag only, 1 = full dynamic bounce).");
-			VerticalStiffness = config.Bind("GravityAddon", "VerticalStiffness", 180.0f,
+			VerticalStiffness = config.Bind("GravityAddon", "Vertical Stiffness", 180.0f,
 				"Spring stiffness for vertical bounce.");
-			VerticalDamping = config.Bind("GravityAddon", "VerticalDamping", 10.0f,
+			VerticalDamping = config.Bind("GravityAddon", "Vertical Damping", 10.0f,
 				"Damping factor for oscillation decay.");
-			MaxAngleDown = config.Bind("GravityAddon", "MaxAngleDown", 14.0f,
+			MaxAngleDown = config.Bind("GravityAddon", "Max Angle Down", 14.0f,
 				"Maximum downward/forward sag angle in degrees.");
-			MaxAngleUp = config.Bind("GravityAddon", "MaxAngleUp", 10.0f,
+			MaxAngleUp = config.Bind("GravityAddon", "Max Angle Up", 10.0f,
 				"Maximum upward bounce angle in degrees.");
-			MaxAngleSide = config.Bind("GravityAddon", "MaxAngleSide", 5.0f,
+			MaxAngleSide = config.Bind("GravityAddon", "Max Angle Side", 5.0f,
 				"Maximum lateral gravity shift angle in degrees.");
-			CompensateStandingPose = config.Bind("GravityAddon", "CompensateStandingPose", true,
+			CompensateStandingPose = config.Bind("GravityAddon", "Compensate Standing Pose", true,
 				"Subtract baseline standing gravity offset so the default pose remains unchanged.");
-			EnableMorph74 = config.Bind("Morph74Experiment", "EnableMorph74", true,
+			EnableMorph74 = config.Bind("Morph74Experiment", "Enable Morph74", true,
 				"Drive blendshape 74 (breast lift/compression) when breasts move upward.");
-			Morph74Sensitivity = config.Bind("Morph74Experiment", "Morph74Sensitivity", 4.0f,
+			Morph74Sensitivity = config.Bind("Morph74Experiment", "Morph74 Sensitivity", 4.0f,
 				"Blendshape weight sensitivity per degree of upward lift.");
-			Morph74MaxDelta = config.Bind("Morph74Experiment", "Morph74MaxDelta", 45.0f,
+			Morph74MaxDelta = config.Bind("Morph74Experiment", "Morph74 MaxDelta", 50.0f,
 				"Maximum additional blendshape weight added above the character's base value.");
-			OnlyWhenTopless = config.Bind("Morph74Experiment", "OnlyWhenTopless", true,
+			OnlyWhenTopless = config.Bind("Morph74Experiment", "Only When Topless", true,
 				"Apply Morph74 only when the chest is uncovered to prevent clipping through clothing.");
 			
 			// Clothing Filters
