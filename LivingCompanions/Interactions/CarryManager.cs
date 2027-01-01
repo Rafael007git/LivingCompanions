@@ -5,6 +5,8 @@ using LivingCompanions.CastleLife;
 using LivingCompanions.Core;
 using LivingCompanions.Somatic.Emotions;
 using LivingCompanions.Somatic.Visuals;
+using Newtonsoft.Json;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -19,13 +21,31 @@ namespace LivingCompanions.Interactions
         public static bool IsCarrying => Instance != null && Instance._carriedCompanion != null;
         public static CharacterCustomization CarriedCompanion => Instance?._carriedCompanion;
 
+        private struct CarryAnchorSettings
+        {
+            public string CarrierBone;
+            public Vector3 CarrierOffset;
+            public Vector3 CarriedAnchor;
+            public Vector3 RotationOffset;
+
+            public static CarryAnchorSettings DefaultOts => new CarryAnchorSettings
+            {
+                CarrierBone = "chestUpper",
+                CarrierOffset = new Vector3(0.13f, 0.12f, 0.01f),
+                CarriedAnchor = new Vector3(0.02f, 1.17f, -0.03f),
+                RotationOffset = new Vector3(12.00f, 0.00f, -19.00f)
+            };
+        }
+
         private CharacterCustomization _carriedCompanion;
         private Transform _attachAnchor;
-        // Локальное смещение от chestUpper носителя до поверхности правого плеча (вправо, вверх, вперёд)
-        private static readonly Vector3 CarrierShoulderLocalOffset = new Vector3(0.15f, 0.11f, 0.00f);
-        // Локальное смещение от корня (стоп) переносимой компаньонки до точки опоры её тела на плече
-        private static readonly Vector3 CarriedBodyAnchorLocal = new Vector3(-0.05f, 1.09f, 0.02f);
-        private GameObject _debugSocketMarker;
+        private Transform _carriedHipBone;
+        private CarryAnchorSettings _activeAnchor = CarryAnchorSettings.DefaultOts;
+
+        // Кэш мировых точек для рентген-отладки (F8)
+        private Vector3 _debugCarrierSocketWorld;
+        private Quaternion _debugCarrierSocketRot = Quaternion.identity;
+        private Vector3 _debugCarriedAnchorWorld;
 
         private Animator _companionAnimator;
         private NavMeshAgent _companionAgent;
@@ -63,20 +83,31 @@ namespace LivingCompanions.Interactions
             if (_carriedCompanion == null || _attachAnchor == null)
                 return;
 
-            Vector3 localShoulder = CarrierShoulderLocalOffset + ModConfig.CarryLocalPosOffset.Value;
-            if (_debugSocketMarker != null)
-            {
-                _debugSocketMarker.transform.localPosition = localShoulder;
-            }
+            Vector3 localShoulder = _activeAnchor.CarrierOffset + ModConfig.CarryLocalPosOffset.Value;
+            Vector3 localEuler = _activeAnchor.RotationOffset + ModConfig.CarryLocalRotOffset.Value;
 
-            Quaternion targetRot = _attachAnchor.rotation * Quaternion.Euler(ModConfig.CarryLocalRotOffset.Value);
+            Quaternion targetRot = _attachAnchor.rotation * Quaternion.Euler(localEuler);
             Vector3 shoulderWorldPos = _attachAnchor.TransformPoint(localShoulder);
 
-            Vector3 targetScale = _carriedCompanion.transform.lossyScale;
-            Vector3 scaledAnchor = Vector3.Scale(CarriedBodyAnchorLocal, targetScale);
+            Vector3 rootScale = _carriedCompanion.transform.lossyScale;
+            Vector3 anchorScale = rootScale;
+            if (_carriedHipBone != null && rootScale.x > 0.0001f && rootScale.y > 0.0001f && rootScale.z > 0.0001f)
+            {
+                Vector3 hipWorldScale = _carriedHipBone.lossyScale;
+                anchorScale = new Vector3(
+                    hipWorldScale.x / rootScale.x,
+                    hipWorldScale.y / rootScale.y,
+                    hipWorldScale.z / rootScale.z
+                );
+            }
+            Vector3 scaledAnchor = Vector3.Scale(_activeAnchor.CarriedAnchor, anchorScale);
 
             _carriedCompanion.transform.rotation = targetRot;
             _carriedCompanion.transform.position = shoulderWorldPos - (targetRot * scaledAnchor);
+
+            _debugCarrierSocketWorld = shoulderWorldPos;
+            _debugCarrierSocketRot = targetRot;
+            _debugCarriedAnchorWorld = _carriedCompanion.transform.position + (targetRot * scaledAnchor);
         }
 
         private void ToggleCompanionEmotionsScripts(CharacterCustomization companion, bool state)
@@ -106,7 +137,7 @@ namespace LivingCompanions.Interactions
             }
         }
 
-        public bool StartCarry(CharacterCustomization companion)
+        public bool StartCarry(CharacterCustomization companion, string styleBaseName = "ots-01")
         {
             if (IsCarrying || companion == null || Player.code == null)
                 return false;
@@ -114,25 +145,21 @@ namespace LivingCompanions.Interactions
             if (companion.interactingObject != null || LoveKinematicBridge.IsFurnitureLocked(companion))
                 return false;
 
+            string carriedJsonPath = FindJsonPosePath($"carried_{styleBaseName}");
+            _activeAnchor = LoadCarryAnchorFromJson(carriedJsonPath);
+
             Transform playerRoot = Player.code.transform;
             var playerOverlay = playerRoot.GetComponent<CompanionPoseOverlay>() ?? playerRoot.gameObject.AddComponent<CompanionPoseOverlay>();
             var playerBones = playerOverlay.GetBoneMap();
 
-            _attachAnchor = playerBones.TryGetValue("chestUpper", out Transform playerChestUpper)
-                ? playerChestUpper
+            _attachAnchor = playerBones.TryGetValue(_activeAnchor.CarrierBone, out Transform carrierBoneTrans)
+                ? carrierBoneTrans
                 : playerRoot;
 
-            _carriedCompanion = companion;
+            var compOverlay = companion.GetComponent<CompanionPoseOverlay>() ?? companion.gameObject.AddComponent<CompanionPoseOverlay>();
+            compOverlay.GetBoneMap().TryGetValue("hip", out _carriedHipBone);
 
-            if (_debugSocketMarker != null) Destroy(_debugSocketMarker);
-            _debugSocketMarker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            _debugSocketMarker.name = "LC_ShoulderSocketMarker";
-            Destroy(_debugSocketMarker.GetComponent<Collider>());
-            _debugSocketMarker.transform.SetParent(_attachAnchor, false);
-            _debugSocketMarker.transform.localPosition = CarrierShoulderLocalOffset + ModConfig.CarryLocalPosOffset.Value;
-            _debugSocketMarker.transform.localScale = Vector3.one * 0.06f;
-            var renderer = _debugSocketMarker.GetComponent<Renderer>();
-            if (renderer != null) renderer.material.color = Color.red;
+            _carriedCompanion = companion;
 
             // 1. Отключаем навигацию и контроллер столкновений компаньонки
             _companionAgent = companion.GetComponent<NavMeshAgent>();
@@ -195,7 +222,6 @@ namespace LivingCompanions.Interactions
             UpdateCarriedTransform();
 
             // 4. Запускаем позу/анимацию "меня несут" на компаньонке (приоритет у .json клипа из Animation Studio)
-            string carriedJsonPath = FindJsonPosePath("carried_ots-01");
             if (!string.IsNullOrEmpty(carriedJsonPath))
             {
                 FurnitureAnimAPI.PlayStandaloneJsonFile(
@@ -211,8 +237,7 @@ namespace LivingCompanions.Interactions
                 var carriedPose = CompanionPoseOverlay.LoadPose("Carried_Default");
                 if (carriedPose != null)
                 {
-                    _companionPoseOverlay = companion.gameObject.GetComponent<CompanionPoseOverlay>()
-                                            ?? companion.gameObject.AddComponent<CompanionPoseOverlay>();
+                    _companionPoseOverlay = compOverlay;
                     _companionPoseOverlay.SetPoseLayer(
                         "carry_target",
                         carriedPose,
@@ -226,7 +251,7 @@ namespace LivingCompanions.Interactions
             }
 
             // 5. Запускаем позу/анимацию переноски на игроке (ТОЛЬКО верхняя часть тела)
-            string carrierJsonPath = FindJsonPosePath("carrier_ots-01");
+            string carrierJsonPath = FindJsonPosePath($"carrier_{styleBaseName}");
             CharacterCustomization playerCc = playerRoot.GetComponent<CharacterCustomization>();
             if (!string.IsNullOrEmpty(carrierJsonPath) && playerCc != null)
             {
@@ -243,8 +268,7 @@ namespace LivingCompanions.Interactions
                 var carrierPose = CompanionPoseOverlay.LoadPose("Carrier_Default");
                 if (carrierPose != null)
                 {
-                    _playerPoseOverlay = playerRoot.gameObject.GetComponent<CompanionPoseOverlay>()
-                                         ?? playerRoot.gameObject.AddComponent<CompanionPoseOverlay>();
+                    _playerPoseOverlay = playerOverlay;
                     _playerPoseOverlay.SetPoseLayer(
                         "carry_carrier",
                         carrierPose,
@@ -263,7 +287,7 @@ namespace LivingCompanions.Interactions
                 FloatingBarkManager.ShowBark(companion.transform, startBark, isCompanion: true, duration: 3.4f, delay: 0.15f);
             }
 
-            LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Player picked up companion: {companion.name} at point {playerRoot.position}");
+            LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Player picked up companion: {companion.name} (style='{styleBaseName}', bone='{_activeAnchor.CarrierBone}') at {playerRoot.position}");
             return true;
         }
 
@@ -346,15 +370,57 @@ namespace LivingCompanions.Interactions
             LivingCompanionsPlugin.Log.LogInfo($"[TeleCheck] 4. After EmotionsScripts: Player={p?.position}");
 
             _carriedCompanion = null;
-            if (_debugSocketMarker != null)
-            {
-                Destroy(_debugSocketMarker);
-                _debugSocketMarker = null;
-            }
+            _carriedHipBone = null;
             _attachAnchor = null;
             _nativeCompanionScript = null;
 
             StartCoroutine(CheckPlayerNextFrames());
+        }
+
+        private class CarryAnchorDto
+        {
+            public string carrierBone;
+            public float[] carrierOffset;
+            public float[] carriedAnchor;
+            public float[] rotationOffset;
+        }
+
+        private class CarryPoseRootDto
+        {
+            public CarryAnchorDto carryAnchor;
+        }
+
+        private static CarryAnchorSettings LoadCarryAnchorFromJson(string jsonPath)
+        {
+            CarryAnchorSettings result = CarryAnchorSettings.DefaultOts;
+            if (string.IsNullOrEmpty(jsonPath) || !File.Exists(jsonPath))
+                return result;
+
+            try
+            {
+                var root = JsonConvert.DeserializeObject<CarryPoseRootDto>(File.ReadAllText(jsonPath));
+                var anchor = root?.carryAnchor;
+                if (anchor != null)
+                {
+                    if (!string.IsNullOrWhiteSpace(anchor.carrierBone))
+                        result.CarrierBone = anchor.carrierBone.Trim();
+
+                    if (anchor.carrierOffset != null && anchor.carrierOffset.Length >= 3)
+                        result.CarrierOffset = new Vector3(anchor.carrierOffset[0], anchor.carrierOffset[1], anchor.carrierOffset[2]);
+
+                    if (anchor.carriedAnchor != null && anchor.carriedAnchor.Length >= 3)
+                        result.CarriedAnchor = new Vector3(anchor.carriedAnchor[0], anchor.carriedAnchor[1], anchor.carriedAnchor[2]);
+
+                    if (anchor.rotationOffset != null && anchor.rotationOffset.Length >= 3)
+                        result.RotationOffset = new Vector3(anchor.rotationOffset[0], anchor.rotationOffset[1], anchor.rotationOffset[2]);
+                }
+            }
+            catch (System.Exception ex)
+            {
+                LivingCompanionsPlugin.Log?.LogWarning($"[CarryManager] Failed to parse carryAnchor from '{jsonPath}': {ex.Message}");
+            }
+
+            return result;
         }
 
         /// <summary>
@@ -427,6 +493,7 @@ namespace LivingCompanions.Interactions
             LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Companion {companion.name} was placed on furniture: {(furniture != null ? furniture.name : "null")}");
 
             _carriedCompanion = null;
+            _carriedHipBone = null;
             _attachAnchor = null;
             _nativeCompanionScript = null;
 
@@ -451,6 +518,20 @@ namespace LivingCompanions.Interactions
 
             string[] found = Directory.GetFiles(posesRoot, poseBaseName + ".json", SearchOption.AllDirectories);
             return found.Length > 0 ? found[0] : null;
+        }
+
+        private void OnGUI()
+        {
+            if (!IsCarrying || ModConfig.ShowDebugOverlay == null || !ModConfig.ShowDebugOverlay.Value) return;
+
+            Camera cam = Camera.main;
+            if (cam == null || !DebugGizmoDrawer.BeginQuads()) return;
+
+            DebugGizmoDrawer.DrawScreenCircle(cam, _debugCarrierSocketWorld, 0.04f, 20, new Color(1f, 0.88f, 0.15f, 0.9f));
+            DebugGizmoDrawer.DrawScreenCircle(cam, _debugCarriedAnchorWorld, 0.028f, 20, new Color(0.15f, 0.95f, 0.3f, 0.95f));
+            DebugGizmoDrawer.DrawAxes(cam, _debugCarrierSocketWorld, _debugCarrierSocketRot, 0.14f);
+
+            DebugGizmoDrawer.EndQuads();
         }
 
         [HarmonyPatch(typeof(ThirdPersonCharacter), nameof(ThirdPersonCharacter.Move))]

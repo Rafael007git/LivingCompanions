@@ -42,32 +42,42 @@ The content is organized as follows:
 </file_summary>
 
 <directory_structure>
-LivingCompanions/CastleLife/CastleWanderTracker.cs
-LivingCompanions/CastleLife/CompanionPoseOverlay.cs
-LivingCompanions/CastleLife/FollowManager.cs
-LivingCompanions/Core/BodyMorphCatalog.cs
-LivingCompanions/Core/BoneMasks.cs
-LivingCompanions/Core/ClothingStateCache.cs
-LivingCompanions/Core/LivingCompanionsPlugin.cs
-LivingCompanions/Core/ModConfig.cs
-LivingCompanions/Interactions/CarryManager.cs
-LivingCompanions/Interactions/FurnitureCarryPatch.cs
-LivingCompanions/Interactions/RoleplayMenuUI.cs
-LivingCompanions/LivingCompanions.csproj
-LivingCompanions/Patches/CharacterPatch.cs
-LivingCompanions/Patches/CompanionLifecyclePatch.cs
-LivingCompanions/Somatic/Emotions/CompanionEmotionController.cs
-LivingCompanions/Somatic/Emotions/FaceExpressions.cs
-LivingCompanions/Somatic/Physics/BreastGravityAddon.cs
-LivingCompanions/Somatic/Physics/BreastPhysicsModule.cs
-LivingCompanions/Somatic/Physics/ButtockJiggleModule.cs
-LivingCompanions/Somatic/Physics/CurvaceousBridge.cs
-LivingCompanions/Somatic/Physics/LoveInteractionInterpreter.cs
-LivingCompanions/Somatic/Visuals/BarkLocalization.cs
-LivingCompanions/Somatic/Visuals/EmotionAudioController.cs
-LivingCompanions/Somatic/Visuals/EmotionVfxController.cs
-LivingCompanions/Somatic/Visuals/FloatingBarkManager.cs
-LivingCompanions/Somatic/Visuals/NippleGuardPatch.cs
+LivingCompanions/
+  CastleLife/
+    CastleWanderTracker.cs
+    CompanionPoseOverlay.cs
+    FollowManager.cs
+  Core/
+    BodyMorphCatalog.cs
+    BoneMasks.cs
+    ClothingStateCache.cs
+    LivingCompanionsPlugin.cs
+    MaleBridge.cs
+    ModConfig.cs
+  Interactions/
+    CarryManager.cs
+    FurnitureCarryPatch.cs
+    RoleplayMenuUI.cs
+  Patches/
+    CharacterPatch.cs
+    CompanionLifecyclePatch.cs
+  Somatic/
+    Emotions/
+      CompanionEmotionController.cs
+      FaceExpressions.cs
+    Physics/
+      BreastGravityAddon.cs
+      BreastPhysicsModule.cs
+      ButtockJiggleModule.cs
+      CurvaceousBridge.cs
+      LoveInteractionInterpreter.cs
+    Visuals/
+      BarkLocalization.cs
+      EmotionAudioController.cs
+      EmotionVfxController.cs
+      FloatingBarkManager.cs
+      NippleGuardPatch.cs
+  LivingCompanions.csproj
 </directory_structure>
 
 <files>
@@ -268,6 +278,99 @@ namespace LivingCompanions.Core
                     return true;
             }
             return false;
+        }
+    }
+}
+</file>
+
+<file path="LivingCompanions/Core/MaleBridge.cs">
+using System;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Bootstrap;
+using UnityEngine;
+
+namespace LivingCompanions.Core
+{
+    public static class MaleBridge
+    {
+        private static MethodInfo _isMaleMethod;
+        private static MethodInfo _wearingMethod;
+        private static bool _lookupAttempted;
+
+        private static void EnsureLookedUp()
+        {
+            if (_lookupAttempted) return;
+            _lookupAttempted = true;
+
+            try
+            {
+                if (!Chainloader.PluginInfos.TryGetValue("curvilinea.incubusplus", out PluginInfo info) || info?.Instance == null)
+                    return;
+
+                Type apiType = info.Instance.GetType().Assembly.GetType("IncubusPlusApi");
+                if (apiType == null)
+                {
+                    LivingCompanionsPlugin.Log?.LogInfo("[MaleBridge] IncubusPlus found, but IncubusPlusApi is missing.");
+                    return;
+                }
+
+                _isMaleMethod = apiType.GetMethod("IsMale", BindingFlags.Public | BindingFlags.Static);
+                _wearingMethod = apiType.GetMethod("Wearing", BindingFlags.Public | BindingFlags.Static);
+
+                if (_isMaleMethod != null)
+                {
+                    LivingCompanionsPlugin.Log?.LogInfo($"[MaleBridge] Linked to IncubusPlusApi (Wearing={_wearingMethod != null}).");
+                }
+            }
+            catch (Exception ex)
+            {
+                LivingCompanionsPlugin.Log?.LogWarning($"[MaleBridge] Reflection lookup failed: {ex.Message}");
+            }
+        }
+
+        public static bool IsMale(Component character)
+        {
+            if (character == null) return false;
+            EnsureLookedUp();
+            if (_isMaleMethod == null) return false;
+
+            try
+            {
+                return (bool)_isMaleMethod.Invoke(null, new object[] { character });
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool IsWearing(Component character, string piece)
+        {
+            if (character == null || string.IsNullOrEmpty(piece)) return false;
+            EnsureLookedUp();
+            if (_wearingMethod == null) return false;
+
+            try
+            {
+                return (bool)_wearingMethod.Invoke(null, new object[] { character, piece });
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public static bool IsMaleTopless(Component character)
+        {
+            if (!IsMale(character) || _wearingMethod == null) return false;
+            return !IsWearing(character, "Coat") && !IsWearing(character, "T-shirt");
+        }
+
+        public static bool IsMaleBottomless(Component character)
+        {
+            if (!IsMale(character) || _wearingMethod == null) return false;
+            return !IsWearing(character, "Trousers") && !IsWearing(character, "Briefs");
         }
     }
 }
@@ -1718,414 +1821,6 @@ namespace LivingCompanions.Somatic.Physics
                     BreastGravityAddon.ProcessBone(__instance, Time.deltaTime);
                 }
                 return false;
-            }
-        }
-    }
-}
-</file>
-
-<file path="LivingCompanions/Somatic/Physics/LoveInteractionInterpreter.cs">
-using FurnitureAnimations;
-using System.Collections.Generic;
-using UnityEngine;
-using LivingCompanions.Core;
-using LivingCompanions.Somatic.Emotions;
-
-namespace LivingCompanions.Somatic.Physics
-{
-    public enum PhysicalInteractionType
-    {
-        None = 0,
-        MutualKiss,       // Mouth <-> Mouth
-        OralToVagina,     // Mouth -> Vagina / Clitoris
-        OralToBreast,     // Mouth -> Pectorals
-        HandToMouth,      // Hands -> Mouth
-        HandToBreast,     // Hands -> Pectorals
-        HandToGroin,      // Hands -> Vagina / Clitoris / Pelvis
-        HandToThigh,      // Hands -> Thighs
-        PelvicContact,    // Clitoris / Pelvis <-> Clitoris / Pelvis
-        FootStimulation   // Feet -> Vagina / Pelvis / Pectorals
-    }
-
-    public class InteractionRule
-    {
-        public PhysicalInteractionType Type;
-        public string SourceZone;
-        public string TargetZone;
-        public float EnterRadius;
-        public float ExitRadius;
-        public int Priority;
-        public float ArousalGainPerSec;
-        public float EmbarrassmentGainPerSec;
-        public float MotionArousalMultiplier = 3.0f;
-        public float MotionEmbarrassmentMultiplier = 1.2f;
-    }
-
-    public class ImpactRule
-    {
-        public string SourceZone;
-        public string TargetZone;
-        public float PainMultiplier = 1.0f;       // Множитель базовой силы удара
-        public float EmbarrassmentFactor = 0.35f; // Доля боли, переходящая в смущение
-        public float ArousalGain = 2.5f;          // Прибавка Arousal при полном ударе (intensity = 1)
-        public float BlushGain = 0f;              // Задел под покраснение зоны (BodyBlush)
-    }
-
-    public static class LoveInteractionInterpreter
-    {
-        private class ActiveContactState
-        {
-            public PhysicalInteractionType Type;
-            public bool IsEngaged;
-            public float EngagedDuration;
-            public bool WasMoving;
-        }
-
-        private struct PendingImpact
-        {
-            public CharacterCustomization Source;
-            public string SourceZone;
-            public CharacterCustomization Target;
-            public ImpactRule Rule;
-            public float RawIntensity;
-            public float EffectiveStrength;
-            public float ExpireTime;
-        }
-
-        private static readonly Dictionary<string, InteractionRule> _rules = new Dictionary<string, InteractionRule>();
-        private static readonly Dictionary<string, ActiveContactState> _activeContacts = new Dictionary<string, ActiveContactState>();
-
-        private static readonly Dictionary<string, ImpactRule> _impactRules = new Dictionary<string, ImpactRule>();
-        private static readonly Dictionary<int, PendingImpact> _pendingImpacts = new Dictionary<int, PendingImpact>();
-        private static readonly List<int> _flushedTargetIds = new List<int>();
-
-        private const float CaressSpeedThreshold = 0.035f; // 3.5 см/сек — порог нежного скольжения/движения
-
-        public static void Initialize()
-        {
-            RegisterDefaultRules();
-            RegisterDefaultImpactRules();
-
-            LoveKinematicBridge.OnProximitySample -= HandleProximitySample;
-            LoveKinematicBridge.OnProximitySample += HandleProximitySample;
-
-            LoveKinematicBridge.OnImpactSample -= HandleImpactSample;
-            LoveKinematicBridge.OnImpactSample += HandleImpactSample;
-
-            LivingCompanionsPlugin.Log?.LogInfo("[LoveInterpreter] Subscribed to LoveKinematicBridge (Proximity + Impact).");
-        }
-
-        private static void RegisterDefaultRules()
-        {
-            _rules.Clear();
-
-            AddRule(new InteractionRule
-            {
-                Type = PhysicalInteractionType.MutualKiss,
-                SourceZone = "Mouth",
-                TargetZone = "Mouth",
-                EnterRadius = 0.10f,
-                ExitRadius = 0.15f,
-                Priority = 98,
-                ArousalGainPerSec = 2.0f,
-                EmbarrassmentGainPerSec = 1.5f,
-                MotionArousalMultiplier = 2.5f,
-                MotionEmbarrassmentMultiplier = 1.1f
-            });
-
-            AddRule(new InteractionRule
-            {
-                Type = PhysicalInteractionType.OralToVagina,
-                SourceZone = "Mouth",
-                TargetZone = "Vagina",
-                EnterRadius = 0.12f,
-                ExitRadius = 0.19f,
-                Priority = 95,
-                ArousalGainPerSec = 4.0f,
-                EmbarrassmentGainPerSec = 4.0f,
-                MotionArousalMultiplier = 3.0f,
-                MotionEmbarrassmentMultiplier = 1.2f
-            });
-
-            AddRule(new InteractionRule
-            {
-                Type = PhysicalInteractionType.OralToBreast,
-                SourceZone = "Mouth",
-                TargetZone = "Pectorals",
-                EnterRadius = 0.18f,
-                ExitRadius = 0.23f,
-                Priority = 85,
-                ArousalGainPerSec = 3.0f,
-                EmbarrassmentGainPerSec = 3.0f,
-                MotionArousalMultiplier = 3.0f,
-                MotionEmbarrassmentMultiplier = 1.2f
-            });
-
-            AddRule(new InteractionRule
-            {
-                Type = PhysicalInteractionType.PelvicContact,
-                SourceZone = "Clitoris",
-                TargetZone = "Vagina",
-                EnterRadius = 0.10f,
-                ExitRadius = 0.15f,
-                Priority = 97,
-                ArousalGainPerSec = 5.0f,
-                EmbarrassmentGainPerSec = 4.0f,
-                MotionArousalMultiplier = 3.0f,
-                MotionEmbarrassmentMultiplier = 1.2f
-            });
-
-            AddRule(new InteractionRule
-            {
-                Type = PhysicalInteractionType.HandToMouth,
-                SourceZone = "Hands",
-                TargetZone = "Mouth",
-                EnterRadius = 0.14f,
-                ExitRadius = 0.19f,
-                Priority = 65,
-                ArousalGainPerSec = 1.5f,
-                EmbarrassmentGainPerSec = 2.0f,
-                MotionArousalMultiplier = 2.2f,
-                MotionEmbarrassmentMultiplier = 1.1f
-            });
-
-            AddRule(new InteractionRule
-            {
-                Type = PhysicalInteractionType.HandToBreast,
-                SourceZone = "Hands",
-                TargetZone = "Pectorals",
-                EnterRadius = 0.25f,
-                ExitRadius = 0.30f,
-                Priority = 70,
-                ArousalGainPerSec = 2.0f,
-                EmbarrassmentGainPerSec = 2.5f,
-                MotionArousalMultiplier = 3.0f,
-                MotionEmbarrassmentMultiplier = 1.2f
-            });
-
-            // Дистанция до Thighs приведена к поверхности кожи (-0.08м)
-            AddRule(new InteractionRule
-            {
-                Type = PhysicalInteractionType.HandToThigh,
-                SourceZone = "Hands",
-                TargetZone = "Thighs",
-                EnterRadius = 0.12f,
-                ExitRadius = 0.17f,
-                Priority = 60,
-                ArousalGainPerSec = 1.5f,
-                EmbarrassmentGainPerSec = 2.0f,
-                MotionArousalMultiplier = 2.5f,
-                MotionEmbarrassmentMultiplier = 1.1f
-            });
-
-            // Дистанция до Pelvis приведена к поверхности кожи (-0.095м, две полусферы ягодиц)
-            AddRule(new InteractionRule
-            {
-                Type = PhysicalInteractionType.HandToGroin,
-                SourceZone = "Hands",
-                TargetZone = "Pelvis",
-                EnterRadius = 0.15f,
-                ExitRadius = 0.23f,
-                Priority = 75,
-                ArousalGainPerSec = 2.2f,
-                EmbarrassmentGainPerSec = 3.0f,
-                MotionArousalMultiplier = 2.8f,
-                MotionEmbarrassmentMultiplier = 1.2f
-            });
-
-            AddRule(new InteractionRule
-            {
-                Type = PhysicalInteractionType.HandToGroin,
-                SourceZone = "Hands",
-                TargetZone = "Clitoris",
-                EnterRadius = 0.08f,
-                ExitRadius = 0.12f,
-                Priority = 92,
-                ArousalGainPerSec = 4.5f,
-                EmbarrassmentGainPerSec = 4.0f,
-                MotionArousalMultiplier = 3.2f,
-                MotionEmbarrassmentMultiplier = 1.2f
-            });
-
-        }
-
-        private static void RegisterDefaultImpactRules()
-        {
-            _impactRules.Clear();
-
-            AddImpactRule(new ImpactRule
-            {
-                SourceZone = "Hands",
-                TargetZone = "Pelvis",
-                PainMultiplier = 0.8f,
-                EmbarrassmentFactor = 0.30f,
-                ArousalGain = 2.5f,
-                BlushGain = 35f
-            });
-
-            AddImpactRule(new ImpactRule
-            {
-                SourceZone = "Hands",
-                TargetZone = "Pectorals",
-                PainMultiplier = 1.2f,
-                EmbarrassmentFactor = 0.40f,
-                ArousalGain = 0.6f,
-                BlushGain = 40f
-            });
-
-            AddImpactRule(new ImpactRule
-            {
-                SourceZone = "Hands",
-                TargetZone = "Thighs",
-                PainMultiplier = 0.9f,
-                EmbarrassmentFactor = 0.25f,
-                ArousalGain = 0.8f,
-                BlushGain = 0f
-            });
-
-            AddImpactRule(new ImpactRule
-            {
-                SourceZone = "Hands",
-                TargetZone = "Mouth",
-                PainMultiplier = 1.1f,
-                EmbarrassmentFactor = 0.45f,
-                ArousalGain = 0.1f,
-                BlushGain = 0f
-            });
-        }
-
-        private static void AddRule(InteractionRule rule)
-        {
-            _rules[$"{rule.SourceZone}->{rule.TargetZone}"] = rule;
-        }
-
-        private static void AddImpactRule(ImpactRule rule)
-        {
-            _impactRules[$"{rule.SourceZone}->{rule.TargetZone}"] = rule;
-        }
-
-        private static void HandleProximitySample(
-            CharacterCustomization source,
-            string sourceZone,
-            CharacterCustomization target,
-            string targetZone,
-            float distance,
-            float relativeSpeed)
-        {
-            if (source == null || target == null) return;
-            string normalizedSrc = (sourceZone == "LeftHand" || sourceZone == "RightHand") ? "Hands" : sourceZone;
-            string normalizedTgt = (targetZone == "LeftThigh" || targetZone == "RightThigh") ? "Thighs" :
-            (targetZone == "LeftPectoral" || targetZone == "RightPectoral") ? "Pectorals" : targetZone;
-            string ruleKey = $"{normalizedSrc}->{normalizedTgt}";
-            if (!_rules.TryGetValue(ruleKey, out var rule)) return;
-            string pairKey = $"{source.GetInstanceID()}{sourceZone}{target.GetInstanceID()}_{targetZone}";
-            if (!_activeContacts.TryGetValue(pairKey, out var state))
-            {
-                state = new ActiveContactState { Type = rule.Type };
-                _activeContacts[pairKey] = state;
-            }
-            if (!state.IsEngaged && distance <= rule.EnterRadius)
-            {
-                state.IsEngaged = true;
-                state.EngagedDuration = 0f;
-                state.WasMoving = false;
-                LivingCompanionsPlugin.Log?.LogInfo($"[LoveInterpreter] START {rule.Type} ({ruleKey}): {source.characterName} -> {target.characterName} (dist={distance:F3}m)");
-            }
-            else if (state.IsEngaged && distance > rule.ExitRadius)
-            {
-                state.IsEngaged = false;
-                state.WasMoving = false;
-                LivingCompanionsPlugin.Log?.LogInfo($"[LoveInterpreter] END {rule.Type} ({ruleKey}): {source.characterName} -> {target.characterName} (duration={state.EngagedDuration:F1}s)");
-                return;
-            }
-            if (!state.IsEngaged) return;
-            const float dt = 0.05f;
-            state.EngagedDuration += dt;
-            bool isMoving = relativeSpeed > CaressSpeedThreshold;
-            if (isMoving && !state.WasMoving)
-            {
-                LivingCompanionsPlugin.Log?.LogInfo($"[LoveInterpreter] CARESS/MOTION {rule.Type}: {source.characterName} -> {target.characterName} (speed={relativeSpeed:F2}m/s)");
-            }
-            state.WasMoving = isMoving;
-            float arousalMult = isMoving ? rule.MotionArousalMultiplier : 1.0f;
-            float embMult = isMoving ? rule.MotionEmbarrassmentMultiplier : 1.0f;
-            ApplyEmotionalDelta(
-            target,
-            rule.ArousalGainPerSec * arousalMult * dt,
-            rule.EmbarrassmentGainPerSec * embMult * dt
-            );
-        }
-        private static void HandleImpactSample(
-        CharacterCustomization source,
-        string sourceZone,
-        CharacterCustomization target,
-        string targetZone,
-        float intensity)
-        {
-            if (target == null || intensity <= 0.01f) return;
-            string normalizedSrc = (sourceZone == "LeftHand" || sourceZone == "RightHand") ? "Hands" : sourceZone;
-            string ruleKey = $"{normalizedSrc}->{targetZone}";
-            if (!_impactRules.TryGetValue(ruleKey, out var rule))
-                return;
-            float effectiveStrength = intensity * rule.PainMultiplier;
-            int targetId = target.GetInstanceID();
-            if (_pendingImpacts.TryGetValue(targetId, out var existing))
-            {
-                if (effectiveStrength > existing.EffectiveStrength)
-                {
-                    existing.Source = source;
-                    existing.SourceZone = sourceZone;
-                    existing.Rule = rule;
-                    existing.RawIntensity = intensity;
-                    existing.EffectiveStrength = effectiveStrength;
-                    _pendingImpacts[targetId] = existing;
-                }
-            }
-            else
-            {
-                _pendingImpacts[targetId] = new PendingImpact
-                {
-                    Source = source,
-                    SourceZone = sourceZone,
-                    Target = target,
-                    Rule = rule,
-                    RawIntensity = intensity,
-                    EffectiveStrength = effectiveStrength,
-                    ExpireTime = Time.time + 0.045f
-                };
-            }
-        }
-        public static void FlushPendingImpacts()
-        {
-            if (_pendingImpacts.Count == 0) return;
-            float now = Time.time;
-            _flushedTargetIds.Clear();
-            foreach (var kvp in _pendingImpacts)
-            {
-                var pending = kvp.Value;
-                if (now < pending.ExpireTime) continue;
-                _flushedTargetIds.Add(kvp.Key);
-                if (pending.Target == null) continue;
-                var controller = pending.Target.GetComponent<CompanionEmotionController>();
-                if (controller == null) continue;
-                float clampedStrength = Mathf.Clamp01(pending.EffectiveStrength);
-                LivingCompanionsPlugin.Log?.LogInfo(
-                $"[LoveInterpreter] IMPACT (MAX/TICK) {pending.Source?.characterName} ({pending.SourceZone}) -> " +
-                $"{pending.Target.characterName} ({pending.Rule.TargetZone}) | raw={pending.RawIntensity:F2} | final={clampedStrength:F2}"
-                );
-                controller.ApplyPainImpulse(clampedStrength, pending.Rule);
-            }
-            for (int i = 0; i < _flushedTargetIds.Count; i++)
-                _pendingImpacts.Remove(_flushedTargetIds[i]);
-        }
-        private static void ApplyEmotionalDelta(CharacterCustomization target, float dArousal, float dEmbarrassment)
-        {
-            if (target == null) return;
-            var controller = target.GetComponent<CompanionEmotionController>();
-            if (controller != null)
-            {
-                controller.AddArousal(dArousal);
-                controller.AddEmbarrassmentImpulse(dEmbarrassment);
             }
         }
     }
@@ -3850,218 +3545,6 @@ namespace LivingCompanions.Core
 }
 </file>
 
-<file path="LivingCompanions/Core/ModConfig.cs">
-using BepInEx.Configuration;
-using UnityEngine;
-
-namespace LivingCompanions.Core
-{
-	public static class ModConfig
-	{
-		// === Управление и переноска (из CompanionRoleplay) ===
-		public static ConfigEntry<KeyCode> InteractionKey;
-		public static ConfigEntry<float> GrabDistance;
-		public static ConfigEntry<Vector3> CarryLocalPosOffset;
-		public static ConfigEntry<Vector3> CarryLocalRotOffset;
-
-		// === Общие настройки и баланс эмоций ===
-		public static ConfigEntry<bool> IncludePlayerCharacter;
-		public static ConfigEntry<bool> ShowDebugOverlay;
-		public static ConfigEntry<KeyCode> ToggleDebugKey;
-		public static ConfigEntry<float> BaseGainSpeed;
-		public static ConfigEntry<float> BaseDecaySpeed;
-		public static ConfigEntry<bool> EnableCastleLifeFix;
-		public static ConfigEntry<float> MinRoutineInterval;
-		public static ConfigEntry<float> MaxRoutineInterval;
-
-		// === Визуал лица и пота ===
-		public static ConfigEntry<Color> BlushColorConfig;
-		public static ConfigEntry<float> MaxBlushAlpha;
-		public static ConfigEntry<float> SweatGlossBoost;
-		public static ConfigEntry<float> MinPeakSweatGloss;
-
-		// === Покраснение тела от шлепков (Body Blush) ===
-		public static ConfigEntry<bool> EnableBodyBlush;
-		public static ConfigEntry<Color> BodyBlushColor;
-		public static ConfigEntry<float> MaxBodyBlushAlpha;
-		public static ConfigEntry<float> BodyBlushRiseDuration;
-		public static ConfigEntry<float> BodyBlushCooldownDuration;
-        public static ConfigEntry<float> CurvaceousSlapStrengthScale;
-
-        // === VFX (Сердечки) ===
-        public static ConfigEntry<bool> EnableHeartVfx;
-		public static ConfigEntry<float> HeartVfxMinArousal;
-		public static ConfigEntry<float> HeartVfxPeakArousal;
-		public static ConfigEntry<float> HeartVfxAmbientMinRate;
-		public static ConfigEntry<float> HeartVfxAmbientMaxRate;
-		public static ConfigEntry<float> HeartVfxPeakRate;
-		public static ConfigEntry<float> HeartVfxDecayVelocityThreshold;
-		public static ConfigEntry<float> HeartVfxSurgeVelocityThreshold;
-		public static ConfigEntry<Color> HeartVfxSurgeTint;
-		public static ConfigEntry<Color> HeartVfxPeakTint;
-
-		// === Аудио (Дыхание и стоны от Arousal) ===
-		public static ConfigEntry<bool> EnableArousalMoans;
-
-		// === Физика груди (DuckType.Jiggle) ===
-		public static ConfigEntry<bool> EnableBreastPhysics;
-		public static ConfigEntry<int> BreastUpdateMode;
-		public static ConfigEntry<float> BreastCaressCoupling;
-		public static ConfigEntry<float> BreastImpactCoupling;
-
-		// === Гравитация груди и Morph74 ===
-		public static ConfigEntry<bool> EnableGravityAddon;
-		public static ConfigEntry<bool> DisableVanillaJiggle;
-		public static ConfigEntry<float> GravityStrength;
-		public static ConfigEntry<float> InertiaStrength;
-		public static ConfigEntry<float> VerticalStiffness;
-		public static ConfigEntry<float> VerticalDamping;
-		public static ConfigEntry<float> MaxAngleDown;
-		public static ConfigEntry<float> MaxAngleUp;
-		public static ConfigEntry<float> MaxAngleSide;
-		public static ConfigEntry<bool> CompensateStandingPose;
-
-		public static ConfigEntry<bool> EnableMorph74;
-		public static ConfigEntry<float> Morph74Sensitivity;
-		public static ConfigEntry<float> Morph74MaxDelta;
-		public static ConfigEntry<bool> OnlyWhenTopless;
-
-		// === Фильтры одежды (Clothing State) ===
-		public static ConfigEntry<string> OpenChestOutfitsList;
-		public static ConfigEntry<string> ButtocksCoveringOutfitsList;
-
-		public static void Initialize(ConfigFile config)
-		{
-			// Controls & Carry
-			InteractionKey = config.Bind("Controls", "InteractionKey", KeyCode.G,
-				"Hotkey to open the companion interaction menu or put down a carried companion.");
-			GrabDistance = config.Bind("Controls", "GrabDistance", 2.0f,
-				"Maximum interaction distance (within arm's reach) to target a companion.");
-			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(0.00f, 0.00f, 0.02f),
-				"Local position offset of the carried companion relative to the carrier's chestUpper bone.");
-			CarryLocalRotOffset = config.Bind("CarryOffsets", "LocalRotationOffset", new Vector3(0.00f, 0.00f, -1.00f),
-				"Local rotation offset of the carried companion relative to the carrier's chestUpper bone (in degrees).");
-
-			// General & Castle AI
-			IncludePlayerCharacter = config.Bind("General Settings", "Include Player Character", true,
-				"True: enable emotional reactions and ENF poses for the main player character. False: companions only.");
-			EnableCastleLifeFix = config.Bind("General Settings", "Enable Castle Life Fix", true,
-				"Fixes companion animation freeze after Free Pose Mode and restores autonomous castle behavior.");
-			ShowDebugOverlay = config.Bind("Debug Settings", "Show Debug Overlay", false,
-				"Show the diagnostic emotion overlay above companions.");
-			ToggleDebugKey = config.Bind("Debug Settings", "Toggle Overlay Key", KeyCode.F8,
-				"Key to toggle the debug overlay on/off.");
-
-			BaseGainSpeed = config.Bind("Balance Settings", "Base Gain Speed", 25f,
-				"Base speed of embarrassment increase per second.");
-			BaseDecaySpeed = config.Bind("Balance Settings", "Base Decay Speed", 15f,
-				"Base speed of embarrassment decrease per second.");
-
-			MinRoutineInterval = config.Bind("Castle AI Settings", "Min Routine Interval", 60f,
-				"Minimum time in seconds before a companion changes her activity or furniture in the castle.");
-			MaxRoutineInterval = config.Bind("Castle AI Settings", "Max Routine Interval", 180f,
-				"Maximum time in seconds before a companion changes her activity or furniture in the castle.");
-
-			// Skin Visual Settings
-			BlushColorConfig = config.Bind("Visual Settings", "Blush Color", new Color(0.99f, 0.0f, 0.106f, 1.0f),
-				"Tint color for the dynamic cheek blush decal.");
-			MaxBlushAlpha = config.Bind("Visual Settings", "Max Blush Intensity", 0.99f,
-				"Maximum alpha transparency (0.0 to 1.0) of the blush decal at 100 Embarrassment.");
-			SweatGlossBoost = config.Bind("Visual Settings", "Sweat Gloss Boost", 0.30f,
-				"Additional skin smoothness added at 100% emotional stress.");
-			MinPeakSweatGloss = config.Bind("Visual Settings", "Min Peak Sweat Gloss", 0.12f,
-				"Minimum target skin smoothness at 100% stress.");
-
-			// Body Blush (Slap Marks & Flush)
-			EnableBodyBlush = config.Bind("Visual Settings", "Enable Body Blush", true,
-				"Enable gradual skin redness on chest/buttocks after physical impacts.");
-			BodyBlushColor = config.Bind("Visual Settings", "Body Blush Color", new Color(0.97f, 0.0f, 0.106f, 1.0f),
-				"Tint color for body slap redness.");
-			MaxBodyBlushAlpha = config.Bind("Visual Settings", "Max Body Blush Alpha", 0.99f,
-				"Maximum alpha transparency (0.0 to 1.0) of body redness at peak.");
-			BodyBlushRiseDuration = config.Bind("Visual Settings", "Body Blush Rise Seconds", 10f,
-				"Time in seconds for skin redness to bloom after an impact.");
-			BodyBlushCooldownDuration = config.Bind("Visual Settings", "Body Blush Cooldown Seconds", 800.0f,
-				"Time in seconds for body redness to completely fade away.");
-            CurvaceousSlapStrengthScale = config.Bind("Buttock Physics", "Curvaceous Slap Strength Scale", 1.15f,
-				"Strength multiplier passed to Curvaceous API on glute slaps (1.0 = ~3 cm displacement at full intensity, max 3.0).");
-
-            // Hearts VFX
-            EnableHeartVfx = config.Bind("Visual Settings", "Enable Arousal Hearts VFX", true,
-				"Spawn floating heart particles above characters when their arousal increases.");
-			HeartVfxMinArousal = config.Bind("Visual Settings", "Hearts VFX Min Arousal", 25f,
-				"Minimum Arousal level (0-100) required for background (ambient) floating hearts.");
-			HeartVfxPeakArousal = config.Bind("Visual Settings", "Hearts VFX Peak Arousal", 92f,
-				"Arousal level (0-100) that triggers the peak/climax heart emission mode.");
-			HeartVfxAmbientMinRate = config.Bind("Visual Settings", "Hearts VFX Ambient Min Rate", 0.25f,
-				"Minimum background hearts per second right above the Min Arousal threshold.");
-			HeartVfxAmbientMaxRate = config.Bind("Visual Settings", "Hearts VFX Ambient Max Rate", 1.8f,
-				"Maximum background hearts per second just below Peak Arousal.");
-			HeartVfxPeakRate = config.Bind("Visual Settings", "Hearts VFX Peak Spawn Rate", 9.5f,
-				"Hearts per second spawned during Peak Arousal.");
-			HeartVfxDecayVelocityThreshold = config.Bind("Visual Settings", "Hearts VFX Decay Block Speed", 1.2f,
-				"Arousal drop speed (units/sec) above which even background hearts are suppressed.");
-			HeartVfxSurgeVelocityThreshold = config.Bind("Visual Settings", "Hearts VFX Surge Speed Threshold", 2.2f,
-				"Arousal gain speed (units/sec) that triggers a surge burst of hearts.");
-			HeartVfxSurgeTint = config.Bind("Visual Settings", "Hearts VFX Surge Tint", new Color(1.00f, 0.72f, 0.78f, 1.00f),
-				"Color multiplier applied to surge burst hearts.");
-			HeartVfxPeakTint = config.Bind("Visual Settings", "Hearts VFX Peak Tint", new Color(0.85f, 0.15f, 0.25f, 1.00f),
-				"Crimson color multiplier applied to hearts during Peak Arousal.");
-
-			// Audio Settings
-			EnableArousalMoans = config.Bind("Audio Settings", "Enable Arousal Breathing & Moans", false,
-				"Enable continuous breathing and soft moan audio clips driven by character Arousal (disabled by default).");
-			
-			// Breast Physics
-			EnableBreastPhysics = config.Bind("Breast Physics", "Enabled", true,
-				"Enable custom breast jiggle sliders and physics.");
-			BreastUpdateMode = config.Bind("Breast Physics", "Update Mode", 0,
-				"0 = Auto, 1 = Per Frame, 2 = Post Frame, 3 = On Physics Update");
-			BreastCaressCoupling = config.Bind("Breast Physics", "Caress Velocity Coupling", 0.35f,
-				"How strongly gentle caressing hands pull the breast Jiggle bone along (0.0 = off, 0.35 = soft, 0.8 = strong).");
-			BreastImpactCoupling = config.Bind("Breast Physics", "Impact Velocity Coupling", 1.15f,
-				"How strongly physical slaps/impacts transfer velocity to the breast Jiggle bone.");
-			
-			// Gravity Addon & Morph 74
-			EnableGravityAddon = config.Bind("GravityAddon", "EnableAddon", true,
-				"Enable custom breast gravity and linear inertia simulation.");
-			DisableVanillaJiggle = config.Bind("GravityAddon", "DisableVanillaJiggle", false,
-				"Disable built-in DuckType.Jiggle physics (for testing).");
-			GravityStrength = config.Bind("GravityAddon", "GravityStrength", 1.0f,
-				"Gravity strength multiplier (0 = off, 1 = normal).");
-			InertiaStrength = config.Bind("GravityAddon", "InertiaStrength", 0.0f,
-				"Linear inertia multiplier (0 = static gravity sag only, 1 = full dynamic bounce).");
-			VerticalStiffness = config.Bind("GravityAddon", "VerticalStiffness", 180.0f,
-				"Spring stiffness for vertical bounce.");
-			VerticalDamping = config.Bind("GravityAddon", "VerticalDamping", 10.0f,
-				"Damping factor for oscillation decay.");
-			MaxAngleDown = config.Bind("GravityAddon", "MaxAngleDown", 14.0f,
-				"Maximum downward/forward sag angle in degrees.");
-			MaxAngleUp = config.Bind("GravityAddon", "MaxAngleUp", 10.0f,
-				"Maximum upward bounce angle in degrees.");
-			MaxAngleSide = config.Bind("GravityAddon", "MaxAngleSide", 5.0f,
-				"Maximum lateral gravity shift angle in degrees.");
-			CompensateStandingPose = config.Bind("GravityAddon", "CompensateStandingPose", true,
-				"Subtract baseline standing gravity offset so the default pose remains unchanged.");
-			EnableMorph74 = config.Bind("Morph74Experiment", "EnableMorph74", true,
-				"Drive blendshape 74 (breast lift/compression) when breasts move upward.");
-			Morph74Sensitivity = config.Bind("Morph74Experiment", "Morph74Sensitivity", 4.0f,
-				"Blendshape weight sensitivity per degree of upward lift.");
-			Morph74MaxDelta = config.Bind("Morph74Experiment", "Morph74MaxDelta", 45.0f,
-				"Maximum additional blendshape weight added above the character's base value.");
-			OnlyWhenTopless = config.Bind("Morph74Experiment", "OnlyWhenTopless", true,
-				"Apply Morph74 only when the chest is uncovered to prevent clipping through clothing.");
-			
-			// Clothing Filters
-			OpenChestOutfitsList = config.Bind("Clothing Filters", "Open Chest Outfits", "Body Harness, Christmas Style Red Corset, Valentina Bra",
-				"Comma-separated item names in armor/bra slots that leave the chest uncovered.");
-			ButtocksCoveringOutfitsList = config.Bind("Clothing Filters", "Buttocks Covering Outfits", "",
-				"Comma-separated item names that cover or block buttocks jiggle on slap. Empty = buttocks exposed by default.");
-		}
-	}
-}
-</file>
-
 <file path="LivingCompanions/Interactions/FurnitureCarryPatch.cs">
 using HarmonyLib;
 using UnityStandardAssets.Cameras;
@@ -4826,6 +4309,424 @@ namespace LivingCompanions.Somatic.Physics
 }
 </file>
 
+<file path="LivingCompanions/Somatic/Physics/LoveInteractionInterpreter.cs">
+using FurnitureAnimations;
+using System.Collections.Generic;
+using UnityEngine;
+using LivingCompanions.Core;
+using LivingCompanions.Somatic.Emotions;
+
+namespace LivingCompanions.Somatic.Physics
+{
+    public enum PhysicalInteractionType
+    {
+        None = 0,
+        MutualKiss,       // Mouth <-> Mouth
+        OralToVagina,     // Mouth -> Vagina / Clitoris
+        OralToBreast,     // Mouth -> Pectorals
+        HandToMouth,      // Hands -> Mouth
+        HandToBreast,     // Hands -> Pectorals
+        HandToGroin,      // Hands -> Vagina / Clitoris / Pelvis
+        HandToThigh,      // Hands -> Thighs
+        PelvicContact,    // Clitoris / Pelvis <-> Clitoris / Pelvis
+        FootStimulation   // Feet -> Vagina / Pelvis / Pectorals
+    }
+
+    public class InteractionRule
+    {
+        public PhysicalInteractionType Type;
+        public string SourceZone;
+        public string TargetZone;
+        public float EnterRadius;
+        public float ExitRadius;
+        public int Priority;
+        public float ArousalGainPerSec;
+        public float EmbarrassmentGainPerSec;
+        public float MotionArousalMultiplier = 3.0f;
+        public float MotionEmbarrassmentMultiplier = 1.2f;
+    }
+
+    public class ImpactRule
+    {
+        public string SourceZone;
+        public string TargetZone;
+        public float PainMultiplier = 1.0f;       // Множитель базовой силы удара
+        public float EmbarrassmentFactor = 0.35f; // Доля боли, переходящая в смущение
+        public float ArousalGain = 2.5f;          // Прибавка Arousal при полном ударе (intensity = 1)
+        public float BlushGain = 0f;              // Задел под покраснение зоны (BodyBlush)
+    }
+
+    public static class LoveInteractionInterpreter
+    {
+        private class ActiveContactState
+        {
+            public PhysicalInteractionType Type;
+            public bool IsEngaged;
+            public float EngagedDuration;
+            public bool WasMoving;
+        }
+
+        private struct PendingImpact
+        {
+            public CharacterCustomization Source;
+            public string SourceZone;
+            public CharacterCustomization Target;
+            public ImpactRule Rule;
+            public float RawIntensity;
+            public float EffectiveStrength;
+            public float ExpireTime;
+        }
+
+        private static readonly Dictionary<string, InteractionRule> _rules = new Dictionary<string, InteractionRule>();
+        private static readonly Dictionary<string, ActiveContactState> _activeContacts = new Dictionary<string, ActiveContactState>();
+
+        private static readonly Dictionary<string, ImpactRule> _impactRules = new Dictionary<string, ImpactRule>();
+        private static readonly Dictionary<int, PendingImpact> _pendingImpacts = new Dictionary<int, PendingImpact>();
+        private static readonly List<int> _flushedTargetIds = new List<int>();
+
+        private const float CaressSpeedThreshold = 0.035f; // 3.5 см/сек — порог нежного скольжения/движения
+
+        public static void Initialize()
+        {
+            RegisterDefaultRules();
+            RegisterDefaultImpactRules();
+
+            LoveKinematicBridge.OnProximitySample -= HandleProximitySample;
+            LoveKinematicBridge.OnProximitySample += HandleProximitySample;
+
+            LoveKinematicBridge.OnImpactSample -= HandleImpactSample;
+            LoveKinematicBridge.OnImpactSample += HandleImpactSample;
+
+            LivingCompanionsPlugin.Log?.LogInfo("[LoveInterpreter] Subscribed to LoveKinematicBridge (Proximity + Impact).");
+        }
+
+        private static void RegisterDefaultRules()
+        {
+            _rules.Clear();
+
+            AddRule(new InteractionRule
+            {
+                Type = PhysicalInteractionType.MutualKiss,
+                SourceZone = "Mouth",
+                TargetZone = "Mouth",
+                EnterRadius = 0.10f,
+                ExitRadius = 0.15f,
+                Priority = 98,
+                ArousalGainPerSec = 2.0f,
+                EmbarrassmentGainPerSec = 1.5f,
+                MotionArousalMultiplier = 2.5f,
+                MotionEmbarrassmentMultiplier = 1.1f
+            });
+
+            AddRule(new InteractionRule
+            {
+                Type = PhysicalInteractionType.OralToVagina,
+                SourceZone = "Mouth",
+                TargetZone = "Vagina",
+                EnterRadius = 0.12f,
+                ExitRadius = 0.19f,
+                Priority = 95,
+                ArousalGainPerSec = 4.0f,
+                EmbarrassmentGainPerSec = 4.0f,
+                MotionArousalMultiplier = 3.0f,
+                MotionEmbarrassmentMultiplier = 1.2f
+            });
+
+            AddRule(new InteractionRule
+            {
+                Type = PhysicalInteractionType.OralToBreast,
+                SourceZone = "Mouth",
+                TargetZone = "Pectorals",
+                EnterRadius = 0.18f,
+                ExitRadius = 0.23f,
+                Priority = 85,
+                ArousalGainPerSec = 3.0f,
+                EmbarrassmentGainPerSec = 3.0f,
+                MotionArousalMultiplier = 3.0f,
+                MotionEmbarrassmentMultiplier = 1.2f
+            });
+
+            AddRule(new InteractionRule
+            {
+                Type = PhysicalInteractionType.PelvicContact,
+                SourceZone = "Clitoris",
+                TargetZone = "Vagina",
+                EnterRadius = 0.10f,
+                ExitRadius = 0.15f,
+                Priority = 97,
+                ArousalGainPerSec = 5.0f,
+                EmbarrassmentGainPerSec = 4.0f,
+                MotionArousalMultiplier = 3.0f,
+                MotionEmbarrassmentMultiplier = 1.2f
+            });
+
+            AddRule(new InteractionRule
+            {
+                Type = PhysicalInteractionType.HandToMouth,
+                SourceZone = "Hands",
+                TargetZone = "Mouth",
+                EnterRadius = 0.14f,
+                ExitRadius = 0.19f,
+                Priority = 65,
+                ArousalGainPerSec = 1.5f,
+                EmbarrassmentGainPerSec = 2.0f,
+                MotionArousalMultiplier = 2.2f,
+                MotionEmbarrassmentMultiplier = 1.1f
+            });
+
+            AddRule(new InteractionRule
+            {
+                Type = PhysicalInteractionType.HandToBreast,
+                SourceZone = "Hands",
+                TargetZone = "Pectorals",
+                EnterRadius = 0.25f,
+                ExitRadius = 0.30f,
+                Priority = 70,
+                ArousalGainPerSec = 2.0f,
+                EmbarrassmentGainPerSec = 2.5f,
+                MotionArousalMultiplier = 3.0f,
+                MotionEmbarrassmentMultiplier = 1.2f
+            });
+
+            // Дистанция до Thighs приведена к поверхности кожи (-0.08м)
+            AddRule(new InteractionRule
+            {
+                Type = PhysicalInteractionType.HandToThigh,
+                SourceZone = "Hands",
+                TargetZone = "Thighs",
+                EnterRadius = 0.12f,
+                ExitRadius = 0.17f,
+                Priority = 60,
+                ArousalGainPerSec = 1.5f,
+                EmbarrassmentGainPerSec = 2.0f,
+                MotionArousalMultiplier = 2.5f,
+                MotionEmbarrassmentMultiplier = 1.1f
+            });
+
+            // Дистанция до Pelvis приведена к поверхности кожи (-0.095м, две полусферы ягодиц)
+            AddRule(new InteractionRule
+            {
+                Type = PhysicalInteractionType.HandToGroin,
+                SourceZone = "Hands",
+                TargetZone = "Pelvis",
+                EnterRadius = 0.15f,
+                ExitRadius = 0.23f,
+                Priority = 75,
+                ArousalGainPerSec = 2.2f,
+                EmbarrassmentGainPerSec = 3.0f,
+                MotionArousalMultiplier = 2.8f,
+                MotionEmbarrassmentMultiplier = 1.2f
+            });
+
+            AddRule(new InteractionRule
+            {
+                Type = PhysicalInteractionType.HandToGroin,
+                SourceZone = "Hands",
+                TargetZone = "Clitoris",
+                EnterRadius = 0.08f,
+                ExitRadius = 0.12f,
+                Priority = 92,
+                ArousalGainPerSec = 4.5f,
+                EmbarrassmentGainPerSec = 4.0f,
+                MotionArousalMultiplier = 3.2f,
+                MotionEmbarrassmentMultiplier = 1.2f
+            });
+
+        }
+
+        private static void RegisterDefaultImpactRules()
+        {
+            _impactRules.Clear();
+
+            AddImpactRule(new ImpactRule
+            {
+                SourceZone = "Hands",
+                TargetZone = "Pelvis",
+                PainMultiplier = 0.8f,
+                EmbarrassmentFactor = 0.30f,
+                ArousalGain = 2.5f,
+                BlushGain = 35f
+            });
+
+            AddImpactRule(new ImpactRule
+            {
+                SourceZone = "Hands",
+                TargetZone = "Pectorals",
+                PainMultiplier = 1.2f,
+                EmbarrassmentFactor = 0.40f,
+                ArousalGain = 0.6f,
+                BlushGain = 40f
+            });
+
+            AddImpactRule(new ImpactRule
+            {
+                SourceZone = "Hands",
+                TargetZone = "Thighs",
+                PainMultiplier = 0.9f,
+                EmbarrassmentFactor = 0.25f,
+                ArousalGain = 0.8f,
+                BlushGain = 0f
+            });
+
+            AddImpactRule(new ImpactRule
+            {
+                SourceZone = "Hands",
+                TargetZone = "Mouth",
+                PainMultiplier = 1.1f,
+                EmbarrassmentFactor = 0.45f,
+                ArousalGain = 0.1f,
+                BlushGain = 0f
+            });
+        }
+
+        private static void AddRule(InteractionRule rule)
+        {
+            _rules[$"{rule.SourceZone}->{rule.TargetZone}"] = rule;
+        }
+
+        private static void AddImpactRule(ImpactRule rule)
+        {
+            _impactRules[$"{rule.SourceZone}->{rule.TargetZone}"] = rule;
+        }
+
+        private static void HandleProximitySample(
+            CharacterCustomization source,
+            string sourceZone,
+            CharacterCustomization target,
+            string targetZone,
+            float distance,
+            float relativeSpeed)
+        {
+            if (source == null || target == null) return;
+            string normalizedSrc = (sourceZone == "LeftHand" || sourceZone == "RightHand") ? "Hands" : sourceZone;
+            string normalizedTgt = (targetZone == "LeftThigh" || targetZone == "RightThigh") ? "Thighs" :
+            (targetZone == "LeftPectoral" || targetZone == "RightPectoral") ? "Pectorals" : targetZone;
+            string ruleKey = $"{normalizedSrc}->{normalizedTgt}";
+            if (!_rules.TryGetValue(ruleKey, out var rule)) return;
+            string pairKey = $"{source.GetInstanceID()}{sourceZone}{target.GetInstanceID()}_{targetZone}";
+            if (!_activeContacts.TryGetValue(pairKey, out var state))
+            {
+                state = new ActiveContactState { Type = rule.Type };
+                _activeContacts[pairKey] = state;
+            }
+            if (!state.IsEngaged && distance <= rule.EnterRadius)
+            {
+                state.IsEngaged = true;
+                state.EngagedDuration = 0f;
+                state.WasMoving = false;
+                LivingCompanionsPlugin.Log?.LogInfo($"[LoveInterpreter] START {rule.Type} ({ruleKey}): {source.characterName} -> {target.characterName} (dist={distance:F3}m)");
+            }
+            else if (state.IsEngaged && distance > rule.ExitRadius)
+            {
+                state.IsEngaged = false;
+                state.WasMoving = false;
+                LivingCompanionsPlugin.Log?.LogInfo($"[LoveInterpreter] END {rule.Type} ({ruleKey}): {source.characterName} -> {target.characterName} (duration={state.EngagedDuration:F1}s)");
+                return;
+            }
+            if (!state.IsEngaged) return;
+            const float dt = 0.05f;
+            state.EngagedDuration += dt;
+            bool isMoving = relativeSpeed > CaressSpeedThreshold;
+            if (isMoving && !state.WasMoving)
+            {
+                LivingCompanionsPlugin.Log?.LogInfo($"[LoveInterpreter] CARESS/MOTION {rule.Type}: {source.characterName} -> {target.characterName} (speed={relativeSpeed:F2}m/s)");
+            }
+            state.WasMoving = isMoving;
+            float arousalMult = isMoving ? rule.MotionArousalMultiplier : 1.0f;
+            float embMult = isMoving ? rule.MotionEmbarrassmentMultiplier : 1.0f;
+            ApplyEmotionalDelta(
+            target,
+            rule.ArousalGainPerSec * arousalMult * dt,
+            rule.EmbarrassmentGainPerSec * embMult * dt
+            );
+        }
+        private static void HandleImpactSample(
+        CharacterCustomization source,
+        string sourceZone,
+        CharacterCustomization target,
+        string targetZone,
+        float intensity)
+        {
+            if (target == null || intensity <= 0.01f) return;
+            string normalizedSrc = (sourceZone == "LeftHand" || sourceZone == "RightHand") ? "Hands" : sourceZone;
+            string ruleKey = $"{normalizedSrc}->{targetZone}";
+            if (!_impactRules.TryGetValue(ruleKey, out var rule))
+                return;
+            float effectiveStrength = intensity * rule.PainMultiplier;
+            int targetId = target.GetInstanceID();
+            if (_pendingImpacts.TryGetValue(targetId, out var existing))
+            {
+                if (effectiveStrength > existing.EffectiveStrength)
+                {
+                    existing.Source = source;
+                    existing.SourceZone = sourceZone;
+                    existing.Rule = rule;
+                    existing.RawIntensity = intensity;
+                    existing.EffectiveStrength = effectiveStrength;
+                    _pendingImpacts[targetId] = existing;
+                }
+            }
+            else
+            {
+                _pendingImpacts[targetId] = new PendingImpact
+                {
+                    Source = source,
+                    SourceZone = sourceZone,
+                    Target = target,
+                    Rule = rule,
+                    RawIntensity = intensity,
+                    EffectiveStrength = effectiveStrength,
+                    ExpireTime = Time.time + 0.045f
+                };
+            }
+        }
+        public static void FlushPendingImpacts()
+        {
+            if (_pendingImpacts.Count == 0) return;
+            float now = Time.time;
+            _flushedTargetIds.Clear();
+            foreach (var kvp in _pendingImpacts)
+            {
+                var pending = kvp.Value;
+                if (now < pending.ExpireTime) continue;
+                _flushedTargetIds.Add(kvp.Key);
+                if (pending.Target == null || IsPlayerIgnored(pending.Target)) continue;
+                var controller = pending.Target.GetComponent<CompanionEmotionController>();
+                if (controller == null) continue;
+                float clampedStrength = Mathf.Clamp01(pending.EffectiveStrength);
+                LivingCompanionsPlugin.Log?.LogInfo(
+                $"[LoveInterpreter] IMPACT (MAX/TICK) {pending.Source?.characterName} ({pending.SourceZone}) -> " +
+                $"{pending.Target.characterName} ({pending.Rule.TargetZone}) | raw={pending.RawIntensity:F2} | final={clampedStrength:F2}"
+                );
+                controller.ApplyPainImpulse(clampedStrength, pending.Rule);
+            }
+            for (int i = 0; i < _flushedTargetIds.Count; i++)
+                _pendingImpacts.Remove(_flushedTargetIds[i]);
+        }
+        private static void ApplyEmotionalDelta(CharacterCustomization target, float dArousal, float dEmbarrassment)
+        {
+            if (target == null || IsPlayerIgnored(target)) return;
+            var controller = target.GetComponent<CompanionEmotionController>();
+            if (controller != null)
+            {
+                controller.AddArousal(dArousal);
+                controller.AddEmbarrassmentImpulse(dEmbarrassment);
+            }
+        }
+
+        private static bool IsPlayerIgnored(CharacterCustomization target)
+        {
+            if (target == null || target._Player == null) return false;
+            bool isFreePose = Global.code != null &&
+                              Global.code.uiFreePose != null &&
+                              Global.code.uiFreePose.gameObject.activeInHierarchy;
+            return !isFreePose;
+        }
+
+    }
+}
+</file>
+
 <file path="LivingCompanions/Somatic/Visuals/BarkLocalization.cs">
 using System;
 using System.Collections.Generic;
@@ -5287,11 +5188,12 @@ namespace LivingCompanions.Somatic.Visuals
 using FurnitureAnimations;
 using FurnitureAnimationsMod;
 using HarmonyLib;
+using LivingCompanions.Core;
+using LivingCompanions.Interactions;
+using LivingCompanions.Somatic.Visuals;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
-using LivingCompanions.Core;
-using LivingCompanions.Somatic.Visuals;
 
 namespace LivingCompanions.CastleLife
 {
@@ -5364,6 +5266,9 @@ namespace LivingCompanions.CastleLife
 
             CharacterCustomization cc = comp.GetComponent<CharacterCustomization>();
             if (cc == null || !cc.enabled || !comp.gameObject.activeInHierarchy) return false;
+
+            // Пока спутницу несут на руках — статус Follow сохраняется на паузе
+            if (CarryManager.IsCarrying && CarryManager.CarriedCompanion == cc) return true;
 
             NavMeshAgent agent = comp.GetComponent<NavMeshAgent>();
             if (agent == null || !agent.enabled || !agent.isOnNavMesh) return false;
@@ -5668,6 +5573,12 @@ namespace LivingCompanions.CastleLife
                 return;
             }
 
+            if (CarryManager.IsCarrying && CarryManager.CarriedCompanion != null &&
+                CarryManager.CarriedCompanion.gameObject == __instance.gameObject)
+            {
+                return;
+            }
+
             if (__instance.movingToTarget != Player.code.transform)
             {
                 __instance.movingToTarget = Player.code.transform;
@@ -5892,6 +5803,224 @@ namespace LivingCompanions.CastleLife
 }
 </file>
 
+<file path="LivingCompanions/Core/ModConfig.cs">
+using BepInEx.Configuration;
+using UnityEngine;
+
+namespace LivingCompanions.Core
+{
+	public static class ModConfig
+	{
+		// === Управление и переноска (из CompanionRoleplay) ===
+		public static ConfigEntry<KeyCode> InteractionKey;
+		public static ConfigEntry<float> GrabDistance;
+		public static ConfigEntry<Vector3> CarryLocalPosOffset;
+		public static ConfigEntry<Vector3> CarryLocalRotOffset;
+
+		// === Общие настройки и баланс эмоций ===
+		public static ConfigEntry<bool> IncludePlayerCharacter;
+		public static ConfigEntry<bool> ShowDebugOverlay;
+		public static ConfigEntry<KeyCode> ToggleDebugKey;
+        public static ConfigEntry<float> MaleToplessArousalBonus;
+        public static ConfigEntry<float> MaleBottomlessEmbarrassmentBonus;
+        public static ConfigEntry<float> BaseGainSpeed;
+		public static ConfigEntry<float> BaseDecaySpeed;
+		public static ConfigEntry<bool> EnableCastleLifeFix;
+		public static ConfigEntry<float> MinRoutineInterval;
+		public static ConfigEntry<float> MaxRoutineInterval;
+
+		// === Визуал лица и пота ===
+		public static ConfigEntry<Color> BlushColorConfig;
+		public static ConfigEntry<float> MaxBlushAlpha;
+		public static ConfigEntry<float> SweatGlossBoost;
+		public static ConfigEntry<float> MinPeakSweatGloss;
+
+		// === Покраснение тела от шлепков (Body Blush) ===
+		public static ConfigEntry<bool> EnableBodyBlush;
+		public static ConfigEntry<Color> BodyBlushColor;
+		public static ConfigEntry<float> MaxBodyBlushAlpha;
+		public static ConfigEntry<float> BodyBlushRiseDuration;
+		public static ConfigEntry<float> BodyBlushCooldownDuration;
+        public static ConfigEntry<float> CurvaceousSlapStrengthScale;
+
+        // === VFX (Сердечки) ===
+        public static ConfigEntry<bool> EnableHeartVfx;
+		public static ConfigEntry<float> HeartVfxMinArousal;
+		public static ConfigEntry<float> HeartVfxPeakArousal;
+		public static ConfigEntry<float> HeartVfxAmbientMinRate;
+		public static ConfigEntry<float> HeartVfxAmbientMaxRate;
+		public static ConfigEntry<float> HeartVfxPeakRate;
+		public static ConfigEntry<float> HeartVfxDecayVelocityThreshold;
+		public static ConfigEntry<float> HeartVfxSurgeVelocityThreshold;
+		public static ConfigEntry<Color> HeartVfxSurgeTint;
+		public static ConfigEntry<Color> HeartVfxPeakTint;
+
+		// === Аудио (Дыхание и стоны от Arousal) ===
+		public static ConfigEntry<bool> EnableArousalMoans;
+
+		// === Физика груди (DuckType.Jiggle) ===
+		public static ConfigEntry<bool> EnableBreastPhysics;
+		public static ConfigEntry<int> BreastUpdateMode;
+		public static ConfigEntry<float> BreastCaressCoupling;
+		public static ConfigEntry<float> BreastImpactCoupling;
+
+		// === Гравитация груди и Morph74 ===
+		public static ConfigEntry<bool> EnableGravityAddon;
+		public static ConfigEntry<bool> DisableVanillaJiggle;
+		public static ConfigEntry<float> GravityStrength;
+		public static ConfigEntry<float> InertiaStrength;
+		public static ConfigEntry<float> VerticalStiffness;
+		public static ConfigEntry<float> VerticalDamping;
+		public static ConfigEntry<float> MaxAngleDown;
+		public static ConfigEntry<float> MaxAngleUp;
+		public static ConfigEntry<float> MaxAngleSide;
+		public static ConfigEntry<bool> CompensateStandingPose;
+
+		public static ConfigEntry<bool> EnableMorph74;
+		public static ConfigEntry<float> Morph74Sensitivity;
+		public static ConfigEntry<float> Morph74MaxDelta;
+		public static ConfigEntry<bool> OnlyWhenTopless;
+
+		// === Фильтры одежды (Clothing State) ===
+		public static ConfigEntry<string> OpenChestOutfitsList;
+		public static ConfigEntry<string> ButtocksCoveringOutfitsList;
+
+		public static void Initialize(ConfigFile config)
+		{
+			// Controls & Carry
+			/* InteractionKey = config.Bind("Controls", "InteractionKey", KeyCode.G,
+				"Hotkey to open the companion interaction menu or put down a carried companion."); */
+			GrabDistance = config.Bind("Controls", "GrabDistance", 2.0f,
+				"Maximum interaction distance (within arm's reach) to target a companion.");
+			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(-0.11f, -0.05f, 0.05f),
+				"Local position offset of the carried companion relative to the carrier's chestUpper bone.");
+			CarryLocalRotOffset = config.Bind("CarryOffsets", "LocalRotationOffset", new Vector3(12.00f, 0.00f, -19.00f),
+				"Local rotation offset of the carried companion relative to the carrier's chestUpper bone (in degrees).");
+
+			// General & Castle AI
+			IncludePlayerCharacter = config.Bind("General Settings", "Include Player Character", true,
+				"True: enable emotional reactions and ENF poses for the main player character. False: companions only.");
+			EnableCastleLifeFix = config.Bind("General Settings", "Enable Castle Life Fix", true,
+				"Fixes companion animation freeze after Free Pose Mode and restores autonomous castle behavior.");
+			ShowDebugOverlay = config.Bind("Debug Settings", "Show Debug Overlay", false,
+				"Show the diagnostic emotion overlay above companions.");
+			ToggleDebugKey = config.Bind("Debug Settings", "Toggle Overlay Key", KeyCode.F8,
+				"Key to toggle the debug overlay on/off.");
+            MaleToplessArousalBonus = config.Bind("Balance Settings", "Male Topless Target Arousal Bonus", 10f,
+				"Target Arousal bonus added when a companion sees a topless male player within 10m.");
+            MaleBottomlessEmbarrassmentBonus = config.Bind("Balance Settings", "Male Bottomless Target Embarrassment Bonus", 25f,
+                "Target Embarrassment bonus added when a companion sees a bottomless male player within 10m.");
+
+            BaseGainSpeed = config.Bind("Balance Settings", "Embarrassment Gain Speed", 25f,
+				"Base speed of embarrassment increase per second.");
+			BaseDecaySpeed = config.Bind("Balance Settings", "Embarrassment Decay Speed", 15f,
+				"Base speed of embarrassment decrease per second.");
+
+			MinRoutineInterval = config.Bind("Castle AI Settings", "Min Routine Interval", 10f,
+				"Minimum time in seconds before a companion changes her activity or furniture in the castle.");
+			MaxRoutineInterval = config.Bind("Castle AI Settings", "Max Routine Interval", 40f,
+				"Maximum time in seconds before a companion changes her activity or furniture in the castle.");
+
+			// Skin Visual Settings
+			BlushColorConfig = config.Bind("Visual Settings", "Blush Color", new Color(0.99f, 0.0f, 0.106f, 1.0f),
+				"Tint color for the dynamic cheek blush decal.");
+			MaxBlushAlpha = config.Bind("Visual Settings", "Max Blush Intensity", 0.99f,
+				"Maximum alpha transparency (0.0 to 1.0) of the blush decal at 100 Embarrassment.");
+			SweatGlossBoost = config.Bind("Visual Settings", "Sweat Gloss Boost", 0.30f,
+				"Additional skin smoothness added at 100% emotional stress.");
+			MinPeakSweatGloss = config.Bind("Visual Settings", "Min Peak Sweat Gloss", 0.12f,
+				"Minimum target skin smoothness at 100% stress.");
+
+			// Body Blush (Slap Marks & Flush)
+			EnableBodyBlush = config.Bind("Visual Settings", "Enable Body Blush", true,
+				"Enable gradual skin redness on chest/buttocks after physical impacts.");
+			BodyBlushColor = config.Bind("Visual Settings", "Body Blush Color", new Color(0.97f, 0.0f, 0.106f, 1.0f),
+				"Tint color for body slap redness.");
+			MaxBodyBlushAlpha = config.Bind("Visual Settings", "Max Body Blush Alpha", 0.99f,
+				"Maximum alpha transparency (0.0 to 1.0) of body redness at peak.");
+			BodyBlushRiseDuration = config.Bind("Visual Settings", "Body Blush Rise Seconds", 10f,
+				"Time in seconds for skin redness to bloom after an impact.");
+			BodyBlushCooldownDuration = config.Bind("Visual Settings", "Body Blush Cooldown Seconds", 800.0f,
+				"Time in seconds for body redness to completely fade away.");
+            CurvaceousSlapStrengthScale = config.Bind("Buttock Physics", "Curvaceous Slap Strength Scale", 1.15f,
+				"Strength multiplier passed to Curvaceous API on glute slaps (1.0 = ~3 cm displacement at full intensity, max 3.0).");
+
+            // Hearts VFX
+            EnableHeartVfx = config.Bind("Visual Settings", "Enable Arousal Hearts VFX", true,
+				"Spawn floating heart particles above characters when their arousal increases.");
+			HeartVfxMinArousal = config.Bind("Visual Settings", "Hearts VFX Min Arousal", 25f,
+				"Minimum Arousal level (0-100) required for background (ambient) floating hearts.");
+			HeartVfxPeakArousal = config.Bind("Visual Settings", "Hearts VFX Peak Arousal", 92f,
+				"Arousal level (0-100) that triggers the peak/climax heart emission mode.");
+			HeartVfxAmbientMinRate = config.Bind("Visual Settings", "Hearts VFX Ambient Min Rate", 0.25f,
+				"Minimum background hearts per second right above the Min Arousal threshold.");
+			HeartVfxAmbientMaxRate = config.Bind("Visual Settings", "Hearts VFX Ambient Max Rate", 1.8f,
+				"Maximum background hearts per second just below Peak Arousal.");
+			HeartVfxPeakRate = config.Bind("Visual Settings", "Hearts VFX Peak Spawn Rate", 9.5f,
+				"Hearts per second spawned during Peak Arousal.");
+			HeartVfxDecayVelocityThreshold = config.Bind("Visual Settings", "Hearts VFX Decay Block Speed", 1.2f,
+				"Arousal drop speed (units/sec) above which even background hearts are suppressed.");
+			HeartVfxSurgeVelocityThreshold = config.Bind("Visual Settings", "Hearts VFX Surge Speed Threshold", 2.2f,
+				"Arousal gain speed (units/sec) that triggers a surge burst of hearts.");
+			HeartVfxSurgeTint = config.Bind("Visual Settings", "Hearts VFX Surge Tint", new Color(1.00f, 0.72f, 0.78f, 1.00f),
+				"Color multiplier applied to surge burst hearts.");
+			HeartVfxPeakTint = config.Bind("Visual Settings", "Hearts VFX Peak Tint", new Color(0.85f, 0.15f, 0.25f, 1.00f),
+				"Crimson color multiplier applied to hearts during Peak Arousal.");
+
+			// Audio Settings
+			EnableArousalMoans = config.Bind("Audio Settings", "Enable Arousal Breathing & Moans", true,
+				"Enable continuous breathing and soft moan audio clips driven by character Arousal (disabled by default).");
+			
+			// Breast Physics
+			EnableBreastPhysics = config.Bind("Breast Physics", "Breast Physics Enabled", true,
+				"Enable custom breast jiggle sliders and physics.");
+			BreastUpdateMode = config.Bind("Breast Physics", "Breast Physics Update Mode", 1,
+				"0 = Auto, 1 = Per Frame, 2 = Post Frame, 3 = On Physics Update");
+			BreastCaressCoupling = config.Bind("Breast Physics", "Caress Velocity Coupling", 0.35f,
+				"How strongly gentle caressing hands pull the breast Jiggle bone along (0.0 = off, 0.35 = soft, 0.8 = strong).");
+			BreastImpactCoupling = config.Bind("Breast Physics", "Impact Velocity Coupling", 1.15f,
+				"How strongly physical slaps/impacts transfer velocity to the breast Jiggle bone.");
+			
+			// Gravity Addon & Morph 74
+			EnableGravityAddon = config.Bind("GravityAddon", "Enable Gravity Addon", true,
+				"Enable custom breast gravity and linear inertia simulation.");
+			DisableVanillaJiggle = config.Bind("GravityAddon", "Disable Vanilla Jiggle", false,
+				"Disable built-in DuckType.Jiggle physics (for testing).");
+			GravityStrength = config.Bind("GravityAddon", "Gravity Strength", 1.0f,
+				"Gravity strength multiplier (0 = off, 1 = normal).");
+			InertiaStrength = config.Bind("GravityAddon", "Inertia Strength", 0.2f,
+				"Linear inertia multiplier (0 = static gravity sag only, 1 = full dynamic bounce).");
+			VerticalStiffness = config.Bind("GravityAddon", "Vertical Stiffness", 180.0f,
+				"Spring stiffness for vertical bounce.");
+			VerticalDamping = config.Bind("GravityAddon", "Vertical Damping", 10.0f,
+				"Damping factor for oscillation decay.");
+			MaxAngleDown = config.Bind("GravityAddon", "Max Angle Down", 14.0f,
+				"Maximum downward/forward sag angle in degrees.");
+			MaxAngleUp = config.Bind("GravityAddon", "Max Angle Up", 10.0f,
+				"Maximum upward bounce angle in degrees.");
+			MaxAngleSide = config.Bind("GravityAddon", "Max Angle Side", 5.0f,
+				"Maximum lateral gravity shift angle in degrees.");
+			CompensateStandingPose = config.Bind("GravityAddon", "Compensate Standing Pose", true,
+				"Subtract baseline standing gravity offset so the default pose remains unchanged.");
+			EnableMorph74 = config.Bind("Morph74Experiment", "Enable Morph74", true,
+				"Drive blendshape 74 (breast lift/compression) when breasts move upward.");
+			Morph74Sensitivity = config.Bind("Morph74Experiment", "Morph74 Sensitivity", 4.0f,
+				"Blendshape weight sensitivity per degree of upward lift.");
+			Morph74MaxDelta = config.Bind("Morph74Experiment", "Morph74 MaxDelta", 50.0f,
+				"Maximum additional blendshape weight added above the character's base value.");
+			OnlyWhenTopless = config.Bind("Morph74Experiment", "Only When Topless", true,
+				"Apply Morph74 only when the chest is uncovered to prevent clipping through clothing.");
+			
+			// Clothing Filters
+			OpenChestOutfitsList = config.Bind("Clothing Filters", "Open Chest Outfits", "Body Harness, Christmas Style Red Corset, Valentina Bra",
+				"Comma-separated item names in armor/bra slots that leave the chest uncovered.");
+			ButtocksCoveringOutfitsList = config.Bind("Clothing Filters", "Buttocks Covering Outfits", "",
+				"Comma-separated item names that cover or block buttocks jiggle on slap. Empty = buttocks exposed by default.");
+		}
+	}
+}
+</file>
+
 <file path="LivingCompanions/Interactions/RoleplayMenuUI.cs">
 using System.Collections.Generic;
 using HarmonyLib;
@@ -6029,11 +6158,6 @@ namespace LivingCompanions.Interactions
 
                 if (target != null)
                 {
-                    Companion comp = target.GetComponent<Companion>();
-                    if (comp != null)
-                    {
-                        FollowManager.StopFollowing(comp);
-                    }
                     CarryManager.Instance.StartCarry(target);
                 }
             });
@@ -6347,6 +6471,7 @@ namespace LivingCompanions.Interactions
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using FurnitureAnimations;
 using LivingCompanions.Core;
 using LivingCompanions.Somatic.Visuals;
 using LivingCompanions.Somatic.Physics;
@@ -6361,6 +6486,7 @@ namespace LivingCompanions.Somatic.Emotions
         public float Embarrassment { get; private set; }
         public float TargetEmbarrassment { get; private set; }
         public float Arousal { get; private set; }
+        public float TargetArousal { get; private set; }
         public float Pain { get; private set; }
         private float _painDecayDelay;
 
@@ -6610,9 +6736,9 @@ namespace LivingCompanions.Somatic.Emotions
 
             Embarrassment = Mathf.MoveTowards(Embarrassment, effectiveTargetEmb, embSpeed * dt);
 
-            // Экспоненциальное затухание Arousal: формирует естественное плато для каждой интенсивности стимула
-            float arousalDecayRate = Mathf.Max(0.4f, Arousal * 0.06f);
-            Arousal = Mathf.MoveTowards(Arousal, 0f, arousalDecayRate * dt);
+            // Экспоненциальное затухание Arousal к TargetArousal: формирует естественное плато
+            float arousalDecayRate = Mathf.Max(0.4f, Mathf.Abs(Arousal - TargetArousal) * 0.06f);
+            Arousal = Mathf.MoveTowards(Arousal, TargetArousal, arousalDecayRate * dt);
 
             // Экспоненциальное затухание Pain (после короткой задержки удержания пика)
             if (_painDecayDelay > 0f)
@@ -7073,6 +7199,19 @@ namespace LivingCompanions.Somatic.Emotions
 
         private void EvaluateSensors()
         {
+            // --- MALE CHARACTER CHECK ---
+            if (MaleBridge.IsMale(_customization))
+            {
+                _isTopNaked = false;
+                _isBottomNaked = false;
+                _braHidesPanties = false;
+                _isLookedAtByCamera = false;
+                _canSeeCamera = false;
+                TargetEmbarrassment = 0f;
+                TargetArousal = 0f;
+                return;
+            }
+
             // --- UNIFIED CLOTHING STATE ---
             var clothes = ClothingStateCache.GetState(_customization);
             _isTopNaked = !clothes.IsChestCovered;
@@ -7107,6 +7246,8 @@ namespace LivingCompanions.Somatic.Emotions
 
             // --- TARGET CALCULATION ---
             float target = 0f;
+            float targetArousal = 0f;
+
             if (_isTopNaked) target += 35f;
             if (_isBottomNaked) target += 40f;
 
@@ -7115,7 +7256,41 @@ namespace LivingCompanions.Somatic.Emotions
                 target += _canSeeCamera ? 35f : 5f;
             }
 
+            // --- MALE PLAYER EXPOSURE OBSERVATION (10m, FRONT HEMISPHERE) ---
+            bool isSelfPlayer = _customization != null && _customization._Player != null;
+            if (!isSelfPlayer && Player.code != null && Player.code.customization != null)
+            {
+                CharacterCustomization playerCc = Player.code.customization;
+                Vector3 observerPos = _headBone != null ? _headBone.position : (transform.position + Vector3.up * 1.55f);
+                Vector3 playerPos = Player.code.transform.position + Vector3.up * 1.1f;
+
+                Vector3 toPlayer = playerPos - observerPos;
+                float dist = toPlayer.magnitude;
+
+                if (dist > 0.1f && dist <= 10.0f)
+                {
+                    Vector3 forward = _headBone != null ? _headBone.forward : transform.forward;
+                    if (Vector3.Dot(forward, toPlayer.normalized) > 0f)
+                    {
+                        float distFactor = Mathf.Lerp(1.0f, 0.35f, Mathf.InverseLerp(2.5f, 10.0f, dist));
+
+                        if (MaleBridge.IsMaleTopless(playerCc))
+                        {
+                            float bonus = ModConfig.MaleToplessArousalBonus != null ? ModConfig.MaleToplessArousalBonus.Value : 10f;
+                            targetArousal += bonus * distFactor;
+                        }
+
+                        if (MaleBridge.IsMaleBottomless(playerCc))
+                        {
+                            float bonus = ModConfig.MaleBottomlessEmbarrassmentBonus != null ? ModConfig.MaleBottomlessEmbarrassmentBonus.Value : 25f;
+                            target += bonus * distFactor;
+                        }
+                    }
+                }
+            }
+
             TargetEmbarrassment = Mathf.Clamp(target, 0f, 100f);
+            TargetArousal = Mathf.Clamp(targetArousal, 0f, 100f);
         }
 
         private string GetCharacterKey()
@@ -7258,15 +7433,16 @@ namespace LivingCompanions.Somatic.Emotions
             string pantyStr = _customization.panties != null ? $"Act:{_customization.panties.gameObject.activeInHierarchy}" : "Null";
 
             string aiStr = _wanderTracker != null ? _wanderTracker.DebugStatus : "Player (No AI)";
+            string kinStr = LoveKinematicBridge.GetTrackingDebugStatus(_customization);
 
             string text = $"{gameObject.name}\n" +
                           $"Emb: {Embarrassment:F1} (Target: {TargetEmbarrassment:F0}) | Arousal: {Arousal:F1} | Pain: {Pain:F1}\n" +
                           $"Top -> Armor: {armorStr} | Bra: {braStr} => [TopNaked: {_isTopNaked}]\n" +
                           $"Bot -> Armor: {armorStr} | Panty: {pantyStr} => [BotNaked: {_isBottomNaked}]\n" +
                           $"CamLook: {_isLookedAtByCamera} | SeesCam: {_canSeeCamera} | Covering: {_isCoveringSelf}\n" +
-                          $"CastleAI: {aiStr}";
+                          $"CastleAI: {aiStr} | Kinematic: {kinStr}";
 
-            GUI.Box(new Rect(screenPos.x - 280, y - 75, 560, 118), text);
+            GUI.Box(new Rect(screenPos.x - 280, y - 80, 560, 123), text);
         }
 
     }
@@ -7391,6 +7567,7 @@ namespace LivingCompanions.Somatic.Emotions
     <Compile Include="CastleLife\FollowManager.cs" />
     <Compile Include="Core\BoneMasks.cs" />
     <Compile Include="Core\LivingCompanionsPlugin.cs" />
+    <Compile Include="Core\MaleBridge.cs" />
     <Compile Include="Core\ModConfig.cs" />
     <Compile Include="Core\ClothingStateCache.cs" />
     <Compile Include="Core\BodyMorphCatalog.cs" />
@@ -7612,6 +7789,11 @@ namespace LivingCompanions.Interactions
             if (wanderTracker != null)
                 wanderTracker.ResetWanderState(isCarried: true);
 
+            if (_nativeCompanionScript != null && FollowManager.IsCalling(_nativeCompanionScript))
+            {
+                FollowManager.RemoveCompanion(_nativeCompanionScript);
+            }
+
             // 2. Корректируем AI/эмоции из CompanionEmotionsMod
             ToggleCompanionEmotionsScripts(companion, false);
 
@@ -7619,11 +7801,6 @@ namespace LivingCompanions.Interactions
             _companionAnimator = companion.GetComponentInChildren<Animator>();
 
             UpdateCarriedTransform();
-
-            // Гарантируем, что кинематический трекинг LoveKinematic АКТИВЕН во время переноски
-            CharacterCustomization playerCc = playerRoot.GetComponent<CharacterCustomization>();
-            if (playerCc != null) FurnitureAnimAPI.SetKinematicTracking(playerCc, true);
-            FurnitureAnimAPI.SetKinematicTracking(companion, true);
 
             // 4. Запускаем позу/анимацию "меня несут" на компаньонке (приоритет у .json клипа из Animation Studio)
             string carriedJsonPath = FindJsonPosePath("carried_ots-01");
@@ -7658,6 +7835,7 @@ namespace LivingCompanions.Interactions
 
             // 5. Запускаем позу/анимацию переноски на игроке (ТОЛЬКО верхняя часть тела)
             string carrierJsonPath = FindJsonPosePath("carrier_ots-01");
+            CharacterCustomization playerCc = playerRoot.GetComponent<CharacterCustomization>();
             if (!string.IsNullOrEmpty(carrierJsonPath) && playerCc != null)
             {
                 FurnitureAnimAPI.PlayStandaloneJsonFile(
@@ -7799,6 +7977,10 @@ namespace LivingCompanions.Interactions
             if (_playerPoseOverlay != null) _playerPoseOverlay.StopLayer("carry_carrier", fadeOutSpeed: 8.0f);
             if (_companionPoseOverlay != null) _companionPoseOverlay.StopLayer("carry_target", fadeOutSpeed: 8.0f);
 
+            CharacterCustomization playerCc = Player.code != null ? Player.code.GetComponent<CharacterCustomization>() : null;
+            if (playerCc != null) FurnitureAnimAPI.StopStandaloneJsonFile(playerCc);
+            if (companion != null) FurnitureAnimAPI.StopStandaloneJsonFile(companion);
+
             if (furniture != null)
             {
                 companion.transform.position = furniture.transform.position;
@@ -7844,6 +8026,11 @@ namespace LivingCompanions.Interactions
             var wanderTracker = companion.GetComponent<CastleWanderTracker>();
             if (wanderTracker != null)
                 wanderTracker.ResetWanderState(isCarried: false);
+
+            if (_nativeCompanionScript != null)
+            {
+                FollowManager.RemoveCompanion(_nativeCompanionScript);
+            }
 
             LivingCompanionsPlugin.Log.LogInfo($"[CarryManager] Companion {companion.name} was placed on furniture: {(furniture != null ? furniture.name : "null")}");
 
@@ -7948,12 +8135,13 @@ namespace LivingCompanions.Core
     [BepInDependency("com.lorifel007.furnitureanimations", BepInDependency.DependencyFlags.HardDependency)]
     [BepInDependency("aedenthorn.Tattoos", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("curvilinea.curvaceous", BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency("curvilinea.incubusplus", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInProcess("She Will Punish Them.exe")]
     public class LivingCompanionsPlugin : BaseUnityPlugin
     {
         public const string PluginGuid = "com.lorifel007.livingcompanions";
         public const string PluginName = "Living Companions";
-        public const string PluginVersion = "0.3.4";
+        public const string PluginVersion = "1.0.0";
 
         public static LivingCompanionsPlugin Instance { get; private set; }
         public static ManualLogSource Log { get; private set; }

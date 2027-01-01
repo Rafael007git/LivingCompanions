@@ -114,6 +114,7 @@
     <Compile Include="CastleLife\CompanionPoseOverlay.cs" />
     <Compile Include="CastleLife\FollowManager.cs" />
     <Compile Include="Core\BoneMasks.cs" />
+    <Compile Include="Core\DebugGizmoDrawer.cs" />
     <Compile Include="Core\LivingCompanionsPlugin.cs" />
     <Compile Include="Core\MaleBridge.cs" />
     <Compile Include="Core\ModConfig.cs" />

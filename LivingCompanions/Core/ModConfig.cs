@@ -86,13 +86,18 @@ namespace LivingCompanions.Core
 				"Hotkey to open the companion interaction menu or put down a carried companion."); */
 			GrabDistance = config.Bind("Controls", "GrabDistance", 2.0f,
 				"Maximum interaction distance (within arm's reach) to target a companion.");
-			CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(-0.11f, -0.05f, 0.05f),
+			/* CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", new Vector3(-0.11f, -0.05f, 0.05f),
 				"Local position offset of the carried companion relative to the carrier's chestUpper bone.");
 			CarryLocalRotOffset = config.Bind("CarryOffsets", "LocalRotationOffset", new Vector3(12.00f, 0.00f, -19.00f),
-				"Local rotation offset of the carried companion relative to the carrier's chestUpper bone (in degrees).");
+				"Local rotation offset of the carried companion relative to the carrier's chestUpper bone (in degrees)."); */
+            CarryLocalPosOffset = config.Bind("CarryOffsets", "LocalPositionOffset", Vector3.zero,
+			    "Additional user position fine-tuning added on top of the pose's carryAnchor offset.");
+            CarryLocalRotOffset = config.Bind("CarryOffsets", "LocalRotationOffset", Vector3.zero,
+                "Additional user rotation fine-tuning (in degrees) added on top of the pose's carryAnchor rotation.");
 
-			// General & Castle AI
-			IncludePlayerCharacter = config.Bind("General Settings", "Include Player Character", true,
+
+            // General & Castle AI
+            IncludePlayerCharacter = config.Bind("General Settings", "Include Player Character", true,
 				"True: enable emotional reactions and ENF poses for the main player character. False: companions only.");
 			EnableCastleLifeFix = config.Bind("General Settings", "Enable Castle Life Fix", true,
 				"Fixes companion animation freeze after Free Pose Mode and restores autonomous castle behavior.");
